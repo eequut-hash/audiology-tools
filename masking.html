@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Masking Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a senior colleague talking you through masking, in Saudi Arabic with English terms.
+   IDEA: a masking worksheet that answers "can I mask here?" and walks the plateau.
+   PICTURE: one card per ear with plain instructions, then the live tone/noise card.
+   COLOUR and TYPE: white sheet, navy ink; red Right / blue Left; green go, amber watch, red stop. IBM Plex Sans Arabic.
+   LAYOUT: one column, big tap targets. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0d1117);--sheet:light-dark(#fff,#161b22);--ink:light-dark(#14213d,#e6edf3);--mute:light-dark(#5b6475,#9aa4b2);--line:light-dark(#dfe3ea,#2b323c);--r:#d62828;--l:#1d4ed8;--ok:light-dark(#0f766e,#5eead4);--oks:light-dark(#e7f6f3,#0f2421);--wn:light-dark(#b45309,#fbbf24);--wns:light-dark(#fff4e5,#2a1f0d);--bd:light-dark(#b91c1c,#f87171);--bds:light-dark(#fdecec,#2a1414);--bl:light-dark(#1d4ed8,#93b4ff);--bls:light-dark(#e8eefe,#121a2e)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.7 "IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+bdi{white-space:nowrap;font-family:"IBM Plex Sans","IBM Plex Sans Arabic",sans-serif}
+.wrap{max-width:720px;margin:0 auto;padding:clamp(16px,4vw,36px) max(4vw,12px) 64px}
+h1{font-size:clamp(28px,6vw,38px);line-height:1.1;margin:0 0 6px}
+.sub{color:var(--mute);margin:0}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:16px;padding:18px;margin-top:16px}
+.card h2{font-size:19px;margin:0 0 12px}
+.lbl{font-weight:500;font-size:15px;margin:12px 0 6px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{flex:1;min-width:90px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+button{font:inherit;cursor:pointer;border-radius:12px;min-height:48px;padding:8px 14px;border:1px solid var(--line);background:var(--sheet);color:var(--ink)}
+button:focus-visible,input:focus{outline:2px solid var(--ink);outline-offset:1px}
+.grid{display:grid;grid-template-columns:76px repeat(4,minmax(0,1fr));gap:8px;align-items:center;direction:ltr;margin-top:10px}
+.grid .h{font:500 14px "IBM Plex Sans",sans-serif;color:var(--mute);text-align:center}
+.grid .n{font:700 15px "IBM Plex Sans",sans-serif}
+.grid .n.R{color:var(--r)}.grid .n.L{color:var(--l)}
+.grid input{font:inherit;font-size:18px;text-align:center;width:100%;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--sheet);color:var(--ink)}
+.hint{font-size:14px;color:var(--mute);margin:8px 0 0}
+.acts{display:flex;gap:10px;margin-top:16px}
+.primary{background:var(--ink);color:var(--sheet);border-color:var(--ink);font-weight:700;flex:2;font-size:18px}
+.ear{border-radius:16px;padding:16px;margin-top:14px;border:1px solid var(--line);background:var(--sheet)}
+.ear h3{margin:0 0 4px;font-size:19px}
+.ear.R h3{color:var(--r)}.ear.L h3{color:var(--l)}
+.ear .where{font-weight:500;margin:0 0 10px}
+.fq{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:12px;margin-top:10px}
+.fq p{margin:0;font-size:16px}
+.fq .f{font:700 17px "IBM Plex Sans",sans-serif;display:block}
+.fq button{width:100%;font-weight:700}
+.go{background:var(--oks)}.go button{background:var(--ok);color:#fff;border-color:var(--ok)}
+.watch{background:var(--wns)}.watch button{background:var(--wn);color:#fff;border-color:var(--wn)}
+.dil{background:var(--bds)}.dil button{background:var(--sheet);color:var(--bd);border-color:var(--bd)}
+.done{background:var(--bls)}.done button{background:var(--sheet);color:var(--bl);border-color:var(--bl)}
+.none{color:var(--mute);margin:6px 0 0}
+.step{border-top:5px solid var(--ink)}
+.step .ttl{font-size:20px;font-weight:700;margin:0}
+.now{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}
+.now div{border:2px solid var(--line);border-radius:16px;padding:12px;text-align:center}
+.now small{display:block;color:var(--mute);font-size:14px}
+.now strong{font:700 clamp(40px,10vw,56px)/1.1 "IBM Plex Sans",sans-serif}
+.now .tone{border-color:var(--ink)}
+.ask{font-size:18px;font-weight:700;margin:0 0 10px}
+.two{display:flex;gap:10px}
+.yes{flex:1;background:var(--ok);color:#fff;border-color:var(--ok);font-weight:700;font-size:19px;min-height:58px}
+.no{flex:1;background:var(--bd);color:#fff;border-color:var(--bd);font-weight:700;font-size:19px;min-height:58px}
+.dots{display:flex;gap:8px;align-items:center;color:var(--mute);font-size:15px;margin-top:12px}
+.dots i{width:18px;height:18px;border-radius:50%;border:2px solid var(--ok);display:inline-block}
+.dots i.on{background:var(--ok)}
+.msg{padding:14px;border-radius:14px;margin-top:12px;font-size:17px}
+.m-ok{background:var(--oks);border-right:5px solid var(--ok)}
+.m-wn{background:var(--wns);border-right:5px solid var(--wn)}
+.m-bd{background:var(--bds);border-right:5px solid var(--bd)}
+.m-in{background:var(--bls);border-right:5px solid var(--bl)}
+.why{font-size:15px;color:var(--mute);margin:6px 0 0}
+details{margin-top:12px}details summary{cursor:pointer;font-weight:500;color:var(--mute);min-height:40px;display:flex;align-items:center}
+ol.log{margin:8px 0 0;padding-right:22px;font-size:15px;color:var(--mute)}
+.small{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.small button{flex:1}
+.rules{font-size:16px}.rules h3{font-size:16px;margin:14px 0 2px}.rules p{margin:0}
+.hide{display:none}
+.ln{display:block}.stp{direction:ltr;text-align:right;font:700 17px "IBM Plex Sans",sans-serif;letter-spacing:.3px;margin:2px 0}.big{display:block;font:700 26px "IBM Plex Sans",sans-serif;margin-top:4px}
+.foot{text-align:center;color:var(--mute);font-size:14px;margin-top:22px}
+@media(prefers-reduced-motion:no-preference){.pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.4}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1><bdi>Masking</bdi> بسهولة</h1>
+<p class="sub">عبّ النتائج، ويقول لك وين تحط الـ <bdi>noise</bdi>، ومن كم تبدأ، ومتى توقف.</p>
+
+<section class="card">
+<h2>١. النتائج بدون <bdi>masking</bdi></h2>
+<div class="grid" id="inG"></div>
+<p class="hint">الـ <bdi>BC</bdi> سطر واحد، لأنه بدون <bdi>masking</bdi> نفسه للأذنين. اكتب <bdi>NR</bdi> إذا ما فيه استجابة.</p>
+<p class="lbl">الـ <bdi>tymp</bdi></p>
+<div class="seg" id="tyR"><button type="button" data-v="A" aria-pressed="true">يمين <bdi>Type A</bdi></button><button type="button" data-v="B" aria-pressed="false">يمين <bdi>Type B</bdi></button></div>
+<div class="seg" id="tyL" style="margin-top:8px"><button type="button" data-v="A" aria-pressed="true">يسار <bdi>Type A</bdi></button><button type="button" data-v="B" aria-pressed="false">يسار <bdi>Type B</bdi></button></div>
+<p class="lbl">السماعة</p>
+<div class="seg" id="tr"><button type="button" data-v="40" aria-pressed="true"><bdi>Headphones</bdi></button><button type="button" data-v="70" aria-pressed="false"><bdi>Inserts</bdi></button></div>
+<div class="acts"><button class="primary" id="go" type="button">وين أسوي <bdi>masking</bdi>؟</button><button id="ex" type="button">مثال</button><button id="clr" type="button">مسح</button></div>
+</section>
+
+<section id="res" class="hide"></section>
+<section class="card step hide" id="wiz"></section>
+
+<section class="card">
+<details><summary>القوانين اللي تمشي عليها الأداة</summary>
+<div class="rules">
+<h3>متى تسوي <bdi>masking</bdi>؟</h3>
+<p><bdi>AC</bdi>: إذا الفرق بين الـ <bdi>AC</bdi> والـ <bdi>BC</bdi> يوصل <bdi>40 dB</bdi> مع الـ <bdi>headphones</bdi>، أو <bdi>70 dB</bdi> مع الـ <bdi>inserts</bdi>.</p>
+<p><bdi>BC</bdi>: إذا فيه <bdi>air-bone gap</bdi> من <bdi>15 dB</bdi> وفوق.</p>
+<h3>من كم تبدأ الـ <bdi>noise</bdi>؟ (في الأذن الثانية)</h3>
+<p><bdi>AC</bdi>: الـ <bdi>AC</bdi> حق الأذن الثانية + <bdi>10</bdi>.</p>
+<p><bdi>BC</bdi> والأذن الثانية <bdi>Type B</bdi> أو فيها <bdi>conductive</bdi>: الـ <bdi>AC</bdi> حقها + <bdi>15</bdi> (ما فيه <bdi>occlusion effect</bdi>).</p>
+<p><bdi>BC</bdi> والأذن الثانية <bdi>Type A</bdi>: الـ <bdi>AC</bdi> حقها + <bdi>30</bdi> عند <bdi>500</bdi>، + <bdi>25</bdi> عند <bdi>1k</bdi>، + <bdi>15</bdi> عند <bdi>2k</bdi> و<bdi>4k</bdi>.</p>
+<h3>الـ <bdi>plateau</bdi></h3>
+<p>إذا رد: زِد الـ <bdi>noise</bdi> 5. إذا ما رد: زِد الـ <bdi>tone</bdi> 5. إذا ثبت الـ <bdi>threshold</bdi> 3 مرات ورا بعض، هذا الـ <bdi>masked threshold</bdi> الحقيقي.</p>
+<h3>الـ <bdi>overmasking</bdi></h3>
+<p>إذا الـ <bdi>noise</bdi> ناقص الـ <bdi>IA</bdi> وصل للـ <bdi>BC</bdi> حق الأذن اللي تختبرها. والحد يرتفع كل ما ارتفع الـ <bdi>threshold</bdi>.</p>
+<h3>الـ <bdi>masking dilemma</bdi></h3>
+<p>إذا الـ <bdi>noise</bdi> اللي تبدأ فيها أصلاً توصل للحد، والأذن الثانية فيها <bdi>conductive</bdi>.</p>
+<h3>حدود الـ <bdi>BC</bdi> في الجهاز</h3>
+<p><bdi>500: 45 · 1k: 60 · 2k: 70</bdi></p>
+<p class="hint">المراجع: <bdi>ASHA (2005), Hood (1960), Yacullo (1996)</bdi>، وبروتوكول العيادة.</p>
+</div></details>
+</section>
+<p class="foot"><bdi>Prepared by Emad Al-Harbi &amp; Khalid Al-Qahtani · Audiology Interns</bdi></p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const FQ=[500,1000,2000,4000],OE={500:30,1000:25,2000:15,4000:15},BLIM={500:45,1000:60,2000:70,4000:70};
+const AR={R:'اليمين',L:'اليسار'},other=k=>k==='R'?'L':'R';
+const B=x=>`<bdi dir="ltr">${x}</bdi>`,fl=f=>B(f>=1000?f/1000+' kHz':f+' Hz');
+let results={},plan=null,wz=null;
+
+$('inG').innerHTML=`<span></span>${FQ.map(f=>`<span class="h">${f>=1000?f/1000+'k':f}</span>`).join('')}`+
+ [['R','ac','AC R'],['L','ac','AC L'],['B','bc','BC']].map(([k,t,n])=>`<span class="n ${k}">${n}</span>${FQ.map(f=>`<input id="${t}${k}${f}" inputmode="text" aria-label="${n} ${f} Hz">`).join('')}`).join('');
+
+const seg=id=>{const el=$(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));if(!$('res').classList.contains('hide'))render()});return()=>el.querySelector('[aria-pressed=true]').dataset.v};
+const tyR=seg('tyR'),tyL=seg('tyL'),trv=seg('tr');const ty=k=>k==='R'?tyR():tyL();
+const setSeg=(id,v)=>$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===v));
+const val=id=>{const v=($(id)?.value||'').trim();if(!v)return null;if(/^nr$/i.test(v))return'NR';const n=parseFloat(v);return Number.isFinite(n)?n:null};
+const num=x=>typeof x==='number';
+
+function compute(){const IA=+trv(),items=[],miss=new Set();
+ for(const k of['R','L']){const nk=other(k);
+  for(const t of['BC','AC'])for(const f of FQ){
+   const acT=val('ac'+k+f),acN=val('ac'+nk+f),bc=val('bcB'+f);if(!num(acT)||!num(acN))continue;
+   if(!num(bc)){miss.add(f);continue}
+   const nteCHL=acN-bc>=15,noOE=ty(nk)==='B'||nteCHL;
+   const c={k,nk,t,f};let need=false;
+   if(t==='AC'){const d=acT-bc;c.why=`${B(`AC ${acT} − BC ${bc} = ${d} dB`)} (لازم ${B(IA)} وفوق)`;need=d>=IA;
+    if(need){c.start=acN+10;c.how=`${B(`AC ${acN} + 10`)} (الـ ${B('AC')} حق الأذن ${AR[nk]})`;const bt=results[k+'BC'+f]?.T??bc;c.bcTe=bt;c.ceil=bt!=null?bt+IA:null;c.T0=acT}}
+   else{const g=acT-bc;c.why=`${B(`ABG = ${acT} − ${bc} = ${g} dB`)} (لازم ${B(15)} وفوق)`;need=g>=15;
+    if(need){const a=noOE?15:OE[f];c.start=acN+a;c.how=`${B(`AC ${acN} + ${a}`)} (${noOE?(ty(nk)==='B'?`${B('Type B')}، ما فيه ${B('occlusion effect')}`:`فيها ${B('conductive')}، ما فيه ${B('occlusion effect')}`):B('occlusion effect')})`;c.bcTe=bc;c.ceil=bc+IA;c.T0=bc}}
+   if(!need)continue;
+   c.nteABG=acN-bc;c.res=results[k+t+f];
+   c.state=c.res?'done':(c.ceil!=null&&c.start>=c.ceil?(c.nteABG>=15?'dil':'watch'):'go');items.push(c)}}
+ return{IA,items,miss:[...miss]}}
+
+function render(){plan=compute();const{IA,items}=plan;let h='';
+ const anyAC=['R','L'].every(k=>FQ.some(f=>num(val('ac'+k+f))));
+ if(!anyAC){$('res').innerHTML='<div class="card"><p class="none">عبّ الـ <bdi>AC</bdi> للأذنين أول، والـ <bdi>BC</bdi>.</p></div>';$('res').classList.remove('hide');return}
+ for(const k of['R','L']){const mine=items.filter(c=>c.k===k);const nk=other(k);
+  h+=`<div class="ear ${k}"><h3>الأذن ${AR[k]}</h3>`;
+  if(!mine.length){h+=`<p class="none">✓ ما تحتاج <bdi>masking</bdi>.</p></div>`;continue}
+  for(const t of['BC','AC']){const L=mine.filter(c=>c.t===t);if(!L.length)continue;
+   h+=`<p class="where">${B(t)}: حط الـ ${B('noise')} في الأذن ${AR[nk]}</p>`;
+   for(const c of L){const steps=[0,5,10,15].map(d=>c.start+d).join(' → ');let txt,btn;
+    if(c.state==='done'){txt=`<span class="ln">خلصت ✓ الـ ${B('masked threshold')}:</span><span class="ln"><b>${B(c.res.text+' dB HL')}</b></span>`;btn='عدّل'}
+    else if(c.state==='dil'){txt=`<span class="ln">ما يمديك (${B('masking dilemma')})</span><span class="ln">تبدأ من ${B(c.start)} والحد ${B(c.ceil)}</span>`;btn='ليش؟'}
+    else{txt=`<span class="ln">ابدأ الـ ${B('noise')} من <b>${B(c.start+' dB')}</b></span><span class="ln stp">${B(steps)}</span><span class="ln">إذا ثبت الـ ${B('threshold')} وقف.</span>`;btn='امشِ معي'}
+    h+=`<div class="fq ${c.state}"><p><span class="f">${fl(c.f)}</span>${txt}</p><button type="button" data-key="${k}${t}${c.f}">${btn}</button></div>`}}
+  h+='</div>'}
+ const ms=plan.miss.length?`<div class="msg m-wn">عبّ الـ ${B('BC')} عند ${plan.miss.map(f=>fl(f)).join('، ')} عشان أقدر أقرر الـ ${B('masking')} هناك.</div>`:'';
+ $('res').innerHTML=`<div class="card"><h2>٢. وين تسوي <bdi>masking</bdi>؟</h2>${ms}${h}</div>`;$('res').classList.remove('hide')}
+
+$('res').addEventListener('click',e=>{const b=e.target.closest('button[data-key]');if(!b)return;start(plan.items.find(x=>x.k+x.t+x.f===b.dataset.key))});
+
+function start(c){wz={key:c.k+c.t+c.f,c,T:c.T0,N:c.start,steps:0,log:[],hist:[],end:null,dead:c.state==='dil'};drawWiz();$('wiz').scrollIntoView({behavior:'smooth',block:'start'})}
+const ceil=()=>wz.c.t==='BC'?wz.T+plan.IA:(wz.c.bcTe!=null?wz.c.bcTe+plan.IA:null);
+const lim=()=>wz.c.t==='BC'?BLIM[wz.c.f]:120;
+
+function drawWiz(){const c=wz.c,ne=AR[c.nk],te=AR[c.k];
+ let h=`<p class="ttl">الأذن ${te} · ${B(c.t)} · ${fl(c.f)}</p><p class="why"><span class="ln">ليش ${B('masking')}؟ ${c.why}</span><span class="ln">تبدأ الـ ${B('noise')}: ${c.how} = <b>${B(c.start)}</b></span></p>`;
+ if(wz.dead){h+=`<div class="msg m-bd"><b>ما يمديك تسوي <bdi>masking</bdi> هنا (<bdi>masking dilemma</bdi>).</b><br>لازم تبدأ الـ ${B('noise')} من ${B(c.start)}، بس من ${B(c.ceil)} وفوق يصير ${B('overmasking')}. والسبب إن الأذن ${ne} فيها ${B('air-bone gap')} ${B(c.nteABG+' dB')}، فالـ ${B('noise')} اللي تحتاجها تعدّي للأذن ${te}.<br>${plan.IA===40?`جرّب ${B('inserts')} وارجع شيّك.`:`سجّله ${B('unmaskable')}، وسو ${B('cross-check')} بالـ ${B('tymp')} والـ ${B('reflexes')} والـ ${B('ABR')}.`}</div><div class="small"><button id="close" type="button">رجوع</button></div>`;
+  $('wiz').innerHTML=h;$('wiz').classList.remove('hide');$('close').onclick=closeW;return}
+ h+=`<div class="now pop"><div class="tone"><small>الـ <bdi>tone</bdi> (الأذن ${te})</small><strong>${wz.T}</strong><small><bdi>dB HL</bdi></small></div><div><small>الـ <bdi>noise</bdi> (الأذن ${ne})</small><strong>${wz.N}</strong><small><bdi>dB EM</bdi></small></div></div>`;
+ if(!wz.end){h+=`<p class="ask">طلّع الـ ${B('tone')} على ${B(wz.T)} والـ ${B('noise')} على ${B(wz.N)}. رد المريض؟</p>
+  <div class="two"><button class="yes" id="yes" type="button">رد ✓</button><button class="no" id="no" type="button">ما رد ✗</button></div>
+  <div class="dots">الـ <bdi>plateau</bdi>: ${[1,2,3].map(i=>`<i class="${wz.steps>=i?'on':''}"></i>`).join('')} <span>${wz.steps} من 3</span></div>`;
+  const cl=ceil();if(cl!=null&&wz.N+5>=cl)h+=`<div class="msg m-wn">انتبه: قربت من الحد. الـ ${B('noise')} الحين ${B(wz.N)} والـ ${B('overmasking')} يبدأ من ${B(cl)}.</div>`}
+ else h+=`<div class="msg ${wz.end.cls}">${wz.end.html}</div>`;
+ if(wz.log.length)h+=`<details><summary>اللي سويته (${wz.log.length})</summary><ol class="log">${wz.log.map(x=>`<li>${x}</li>`).join('')}</ol></details>`;
+ h+=`<div class="small">${wz.end?.save?'<button class="primary" id="save" type="button">احفظ النتيجة</button>':''}${wz.log.length&&!wz.end?'<button id="undo" type="button">تراجع</button>':''}<button id="restart" type="button">من جديد</button><button id="close" type="button">رجوع</button></div>`;
+ $('wiz').innerHTML=h;$('wiz').classList.remove('hide');
+ if($('yes')){$('yes').onclick=()=>act(true);$('no').onclick=()=>act(false)}
+ if($('undo'))$('undo').onclick=()=>{Object.assign(wz,wz.hist.pop());wz.log.pop();drawWiz()};
+ $('restart').onclick=()=>start(wz.c);$('close').onclick=closeW;
+ if($('save'))$('save').onclick=()=>{results[wz.key]={T:wz.end.T,text:wz.end.text};closeW()}}
+function closeW(){wz=null;$('wiz').classList.add('hide');render();$('res').scrollIntoView({behavior:'smooth',block:'start'})}
+
+function act(resp){wz.hist.push({T:wz.T,N:wz.N,steps:wz.steps,end:null});
+ if(resp){wz.log.push(`${B('tone')} ${B(wz.T)} مع ${B('noise')} ${B(wz.N)}: رد`);
+  if(wz.steps>=3){wz.end={cls:'m-ok',html:`<b>وصلت الـ <bdi>plateau</bdi> ✓ وقف هنا.</b><br>الـ ${B('threshold')} ثبت مع 3 زيادات في الـ ${B('noise')}.<br>الـ ${B('masked threshold')}: <span class="big">${B(wz.T+' dB HL')}</span>`,T:wz.T,text:String(wz.T),save:true};drawWiz();return}
+  const nN=wz.N+5,cl=ceil();
+  if(cl!=null&&nN>=cl){wz.end={cls:'m-bd',html:`<b>وقف! لا تزيد الـ <bdi>noise</bdi>.</b><br>لو زدتها لـ ${B(nN)} بيصير ${B('overmasking')}، لأن الحد ${B(cl)}. خذ النتيجة بحذر لأن الـ ${B('plateau')} ما اكتمل (${wz.steps} من 3):<br><span class="big">${B(wz.T+' dB HL')}</span>${plan.IA===40?` الأفضل تأكد بالـ ${B('inserts')}.`:''}`,T:wz.T,text:wz.T+'?',save:true};drawWiz();return}
+  wz.N=nN;wz.steps++}
+ else{wz.log.push(`${B('tone')} ${B(wz.T)} مع ${B('noise')} ${B(wz.N)}: ما رد، فزدنا الـ ${B('tone')}`);
+  const nT=wz.T+5;if(nT>lim()){wz.end={cls:'m-in',html:`<b>ما فيه استجابة لين حد الجهاز</b> (${B(lim()+' dB HL')}). سجّلها ${B('NR')}.`,T:lim(),text:'NR',save:true};drawWiz();return}
+  wz.T=nT;wz.steps=0}
+ drawWiz()}
+
+$('go').onclick=()=>{wz=null;$('wiz').classList.add('hide');render();$('res').scrollIntoView({behavior:'smooth',block:'start'})};
+$('clr').onclick=()=>{document.querySelectorAll('#inG input').forEach(i=>i.value='');results={};wz=null;['res','wiz'].forEach(id=>$(id).classList.add('hide'))};
+$('ex').onclick=()=>{FQ.forEach(f=>{$('acR'+f).value=15;$('acL'+f).value=35;$('bcB'+f).value=5});setSeg('tyR','A');setSeg('tyL','A');setSeg('tr','40');results={};wz=null;$('wiz').classList.add('hide');render()};
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Next Test Assistant</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;700&family=IBM+Plex+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clinical, quick to fill between patients.
+   IDEA: an audiology case sheet that cross-checks itself (Jerger & Hayes cross-check principle).
+   PICTURE: the working form, ending in a results slip with green/amber/red links.
+   COLOUR and TYPE: white sheet, navy ink; audiogram red (Right) and blue (Left). IBM Plex Sans Arabic.
+   LAYOUT: one column; R | L ear cards that stack on phones. */
+:root{color-scheme:light dark;--bg:light-dark(#f4f5f7,#0d1117);--sheet:light-dark(#fff,#161b22);--ink:light-dark(#14213d,#e6edf3);--mute:light-dark(#5b6475,#9aa4b2);--line:light-dark(#dfe3ea,#2b323c);--r:#d62828;--l:#1d4ed8;--rs:light-dark(#fdecec,#2a1414);--ls:light-dark(#e8eefe,#121a2e);--ok:light-dark(#0f766e,#5eead4);--oks:light-dark(#e7f6f3,#0f2421);--wn:light-dark(#b45309,#fbbf24);--wns:light-dark(#fff4e5,#2a1f0d);--bd:light-dark(#b91c1c,#f87171);--bds:light-dark(#fdecec,#2a1414)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans Arabic","IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:860px;margin:0 auto;padding:clamp(16px,4vw,40px) max(4vw,12px) 64px}
+header h1{font-size:clamp(26px,5vw,36px);line-height:1.1;margin:0 0 6px;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:15px}
+.priv{margin:14px 0 0;padding:10px 12px;border:1px dashed var(--line);border-radius:10px;font-size:13.5px}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:16px}
+.card h2{font-size:18px;margin:0 0 12px}
+.hint{margin:-4px 0 10px;font-size:13.5px;color:var(--mute)}
+label{display:block;font-weight:500;font-size:14px;margin:10px 0 4px}
+input,select,textarea{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
+textarea{min-height:74px;resize:vertical}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--ink);outline-offset:1px}
+.fromimg{border-style:dashed;border-color:var(--ok)}
+.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:8px 14px;min-height:40px;font:inherit;font-size:14px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--sheet);border-color:var(--ink)}
+.ears{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ear{border-radius:12px;padding:14px;border:1px solid var(--line)}
+.ear.R{background:var(--rs)}.ear.L{background:var(--ls)}
+.ear h3{margin:0;font:700 17px "IBM Plex Sans",sans-serif;display:flex;align-items:center;gap:8px}
+.ear.R h3{color:var(--r)}.ear.L h3{color:var(--l)}
+.drop{display:grid;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:16px;cursor:pointer;min-height:120px;position:relative;background:var(--sheet);margin-top:8px}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.drop img{max-width:100%;max-height:280px;border-radius:8px}
+.drop small{color:var(--mute)}
+.x{position:absolute;top:6px;inset-inline-end:6px;z-index:2;width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--sheet);color:var(--ink);font-size:18px;cursor:pointer}
+.scroll{overflow-x:auto}
+table.aud{border-collapse:collapse;width:100%;min-width:560px;direction:ltr;margin-top:12px}
+.aud th,.aud td{padding:3px;text-align:center;font-size:13px}
+.aud th{font:500 12.5px "IBM Plex Sans",sans-serif;color:var(--mute)}
+.aud td:first-child{text-align:left;font:700 13px "IBM Plex Sans",sans-serif;white-space:nowrap;padding-right:8px}
+.aud tr.R td:first-child{color:var(--r)}.aud tr.L td:first-child{color:var(--l)}
+.aud input{min-height:40px;padding:6px 2px;text-align:center;font-size:15px;border-radius:8px}
+.mask{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:10px;font-size:14px}
+.mask label{display:flex;align-items:center;gap:6px;margin:0;font-weight:400;min-height:36px}
+.mask input{width:20px;min-height:20px;height:20px}
+.go{display:block;width:100%;margin-top:18px;padding:14px;border:0;border-radius:12px;background:var(--ink);color:var(--sheet);font:700 17px "IBM Plex Sans Arabic",sans-serif;min-height:52px;cursor:pointer}
+.go:disabled{opacity:.55;cursor:wait}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);border-radius:10px;padding:8px 14px;min-height:44px;font:inherit;cursor:pointer}
+.slip{border-top:4px solid var(--ink)}
+.slip h2{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.slip h3{font-size:16px;margin:18px 0 8px}
+.status{color:var(--mute);font-size:14px}
+.sum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.sum div{padding:10px 12px;border-radius:10px;font-size:14.5px}
+.sum .R{background:var(--rs);border-inline-start:4px solid var(--r)}.sum .L{background:var(--ls);border-inline-start:4px solid var(--l)}
+.sum b{display:block}
+.ck{list-style:none;padding:0;margin:0}
+.ck li{padding:10px 12px;border-radius:10px;margin-bottom:8px;font-size:14.5px;border-inline-start:4px solid}
+.ck .ok{background:var(--oks);border-color:var(--ok)}.ck .warn{background:var(--wns);border-color:var(--wn)}.ck .bad{background:var(--bds);border-color:var(--bd)}
+.ck .lv{font-weight:700;margin-inline-end:6px}
+.ref{display:block;font-size:12.5px;color:var(--mute);margin-top:3px;direction:ltr;text-align:right;unicode-bidi:plaintext}
+ol.tests{list-style:none;padding:0;margin:0;counter-reset:t}
+ol.tests li{counter-increment:t;position:relative;padding:12px;padding-inline-start:52px;border:1px solid var(--line);border-radius:12px;margin-bottom:10px}
+ol.tests li::before{content:counter(t);position:absolute;inset-inline-start:12px;top:12px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--sheet);display:grid;place-items:center;font:700 14px "IBM Plex Sans"}
+.tn{font:700 16px "IBM Plex Sans","IBM Plex Sans Arabic",sans-serif}
+.tag{display:inline-block;font:500 12.5px "IBM Plex Sans",sans-serif;padding:1px 8px;border-radius:999px;border:1px solid var(--line);margin-inline-start:6px;white-space:nowrap}
+.tag.Must{background:var(--ink);color:var(--sheet)}
+.why{margin:4px 0 0;font-size:14.5px}
+details{margin-top:14px;font-size:13.5px}
+details li{direction:ltr;text-align:left}
+.disc{font-size:13px;color:var(--mute);margin-top:12px}
+.btns{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:10px}
+.paperWrap{margin-top:14px;border-radius:10px;background:#e9ebef;padding:10px;overflow:hidden}#scaler{transform-origin:top left;width:760px}
+.paper{width:760px;margin:0;background:#fff;color:#111;padding:34px 38px;font:13px/1.45 "IBM Plex Sans",Arial,sans-serif;text-align:left}
+.paper h1{font-size:20px;margin:0 0 2px;color:#111}.paper .sub{color:#555;font-size:12px;margin:0 0 14px}
+.paper h4{font-size:13px;margin:16px 0 6px;padding-bottom:3px;border-bottom:1.5px solid #14213d;color:#14213d;text-transform:none}
+.paper table{width:100%;border-collapse:collapse;font-size:12.5px}
+.paper td,.paper th{border:1px solid #cfd4dc;padding:4px 6px;text-align:left;vertical-align:top}
+.paper th{background:#f1f3f6;font-weight:700}
+.paper .info td{border:0;padding:3px 0;width:50%}
+.paper .blank{display:inline-block;min-width:170px;border-bottom:1px solid #333;height:14px;vertical-align:bottom}
+.paper .num td,.paper .num th{text-align:center}
+.paper .rC{color:#d62828;font-weight:700}.paper .lC{color:#1d4ed8;font-weight:700}
+.paper ul,.paper ol{margin:4px 0;padding-left:20px}
+.paper .sig{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:30px}
+.paper .sig div{border-top:1px solid #333;padding-top:4px;font-size:12px}
+.paper .foot{margin-top:16px;font-size:10.5px;color:#666}
+.paper .avoid{page-break-inside:avoid;break-inside:avoid}
+.hide{display:none}
+.scroll{direction:ltr}
+.mrules{font-size:14.5px;margin-top:8px}.mrules h4{font-size:15px;margin:14px 0 4px}.mrules ul{margin:0;padding-right:20px;padding-left:0}.mrules li{margin:3px 0}
+#maskOut{margin-top:12px}.chips2{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}.chips2 .ast{margin:0;font-size:13px;padding:3px 10px}details.calc{margin-top:8px}details.calc summary{cursor:pointer;font-weight:500;font-size:14px}.cstep{font-size:14px;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}.mk p{margin:6px 0 0;font-size:14.5px}.mk .ast{margin-inline-start:2px;margin-inline-end:4px}#maskOut .ref{text-align:left}
+details.adv>summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;font-weight:700;font-size:17px}
+details.adv>summary::-webkit-details-marker{display:none}
+details.adv>summary small{font-weight:400;color:var(--mute);font-size:14px}
+details.adv>summary::after{content:"+";font-size:22px;color:var(--mute)}details.adv[open]>summary::after{content:"–"}
+#advSlot h2{margin-top:14px}
+#res .ref{text-align:right}#res .tn,#res .tests .tag{direction:ltr;unicode-bidi:isolate}#res .tn{text-align:right}
+.credit{text-align:center;color:var(--mute);font-size:14px;margin-top:22px}
+#manual{margin-top:12px}#manual summary{cursor:pointer;font-weight:500;min-height:44px;display:flex;align-items:center}
+#readPrev .pv{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;color:#111}
+#readPrev .pv p{margin:0 0 6px;font-size:13.5px}
+.grp{margin:16px 0 8px;font-size:15px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.grp small{color:var(--mute);font-weight:400}
+.tag.tm{border-style:dashed}
+.ast{font:500 12.5px "IBM Plex Sans",sans-serif;padding:1px 8px;border-radius:999px;margin-inline-start:6px;white-space:nowrap;border:1px solid}
+.ast.ok{color:var(--ok);border-color:var(--ok)}.ast.warn{color:var(--wn);border-color:var(--wn)}.ast.bad{color:var(--bd);border-color:var(--bd)}.ast.neu{color:var(--mute);border-color:var(--line)}
+#subj{min-height:110px;font-size:15px;direction:ltr;text-align:left}
+.paper h5{font-size:12.5px;margin:10px 0 4px;color:#14213d}
+@media(max-width:600px){.ears,.row,.sum{grid-template-columns:minmax(0,1fr)}.card{padding:14px}}
+@media(prefers-reduced-motion:no-preference){.slip{animation:in .35s ease-out}@keyframes in{from{opacity:0;transform:translateY(8px)}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+<h1>وش الاختبار الجاي؟</h1>
+<p>صوّر نتائج الفحص أو عبّها بنفسك، ويقارنها ببعض بقواعد علمية ويقترح لك الاختبار الجاي.</p>
+<p class="priv">لا تكتب اسم المريض أو رقم ملفه، وغطِّ بياناته في الصور.</p>
+</header>
+
+<form id="f" autocomplete="off">
+<section class="card">
+<h2>Case history</h2>
+<div class="row">
+<div><label for="age">Age</label><div class="row" style="gap:8px"><input id="age" inputmode="decimal" placeholder="مثلاً 45"><select id="unit" aria-label="Age unit"><option value="y">years</option><option value="m">months</option></select></div></div>
+<div><label for="sex">Sex</label><select id="sex"><option value="">—</option><option>Male</option><option>Female</option></select></div>
+</div>
+<div class="row">
+<div><label for="ha">Hearing aid / device</label><select id="ha"><option value="">No device</option><option value="R">Right ear only</option><option value="L">Left ear only</option><option value="B">Both ears (bilateral)</option></select></div>
+<div><label for="hat">Device type</label><select id="hat"><option value="">—</option><option>BTE</option><option>RIC / RITE</option><option>ITE</option><option>ITC / CIC</option><option>Bone-anchored (BAHA)</option><option>CROS / BiCROS</option><option>Cochlear implant</option></select></div>
+</div>
+<label>Chief complaint</label>
+<div class="chips" id="chips"></div>
+<p class="hint" id="ccHint" style="margin-top:8px"></p>
+<label for="cc">Details</label>
+<textarea id="cc" placeholder="مثلاً: يشتكي من ضعف سمع في الأذن اليسرى من سنتين، ويزيد في الأماكن الزحمة"></textarea>
+<p class="hint" style="margin-top:6px">اكتب بالعربي أو الإنجليزي، ويترجمها للتقرير بالإنجليزي.</p>
+</section>
+
+<section class="card">
+<h2>Otoscopy</h2>
+<p class="hint">صوّر طبلة كل أذن أو اختر من القائمة. اختيارك يتقدّم على قراءة الصورة.</p>
+<div class="ears" id="otoEars"></div>
+</section>
+
+<section class="card">
+<h2>Tympanometry</h2>
+<div class="slot" data-k="tymp" data-t="Photo: tympanogram printout"></div>
+<div class="ears" id="tyEars" style="margin-top:12px"></div>
+</section>
+
+<section class="card" id="oaeCard">
+<div id="oaeBlock"><h2>Otoacoustic emissions (DPOAEs)</h2>
+<div class="ears" id="oaeEars"></div></div>
+</section>
+
+<details class="card adv" id="adv"><summary><span>Additional tests</span><small id="advList">Acoustic reflexes · DPOAEs</small></summary>
+<p class="hint" style="margin-top:10px">افتحها بس إذا سويت هالاختبارات.</p>
+<div id="advSlot"></div>
+<div id="arBlock"><h2 style="margin-top:14px">Acoustic reflexes</h2>
+<p class="hint">Contralateral = stimulus in this ear, probe in the other ear.</p>
+<div class="ears" id="arEars"></div></div>
+</details>
+
+<section class="card">
+<h2>Audiometry</h2>
+<label for="meth">Test method</label><select id="meth"><option value="conv">Conventional (headphones / inserts)</option><option value="vra_sf">VRA – soundfield</option><option value="vra_ins">VRA – insert earphones</option><option value="cpa">CPA – conditioned play</option><option value="abr">ABR / ASSR (estimated thresholds)</option></select>
+<div id="trWrap"><label for="tr">AC transducer</label><select id="tr"><option value="hp">Headphones (supra-aural) – masking if difference ≥40 dB</option><option value="ins">Insert earphones – masking if difference ≥70 dB</option></select></div>
+<p class="hint" id="methHint" style="margin-top:6px"></p>
+<div class="slot" data-k="audiogram" data-t="Photo: audiogram"></div>
+<div id="readPrev"></div>
+<details id="manual"><summary>راجع أو عدّل الأرقام يدوي</summary>
+<p class="hint" style="margin-top:12px">Values in dB HL. Type NR for no response. Dashed boxes were filled from the photo, so check them.</p>
+<div class="scroll"><table class="aud" id="audT"></table></div>
+<div class="mask" id="mask"></div>
+<div class="row" id="speech"></div>
+</details>
+</section>
+
+<details class="card adv" id="maskBox"><summary><span>Masking</span><small>القوانين والحاسبة</small></summary>
+<div class="mrules">
+<h4>متى تسوي <bdi dir="ltr">masking</bdi>؟</h4><ul><li><bdi dir="ltr">AC</bdi>: إذا الفرق بين الـ <bdi dir="ltr">AC</bdi> والـ <bdi dir="ltr">BC</bdi> يوصل <bdi dir="ltr">40 dB</bdi> مع الـ <bdi dir="ltr">headphones</bdi>، أو <bdi dir="ltr">70 dB</bdi> مع الـ <bdi dir="ltr">inserts</bdi>.</li><li><bdi dir="ltr">BC</bdi>: إذا فيه <bdi dir="ltr">air-bone gap</bdi> من <bdi dir="ltr">15 dB</bdi> وفوق.</li></ul>
+<h4>من كم تبدأ الـ <bdi dir="ltr">noise</bdi>؟ (في الأذن الثانية)</h4><ul><li><bdi dir="ltr">AC</bdi>: الـ <bdi dir="ltr">AC</bdi> حق الأذن الثانية + <bdi dir="ltr">10</bdi>.</li><li><bdi dir="ltr">BC</bdi> والأذن الثانية <bdi dir="ltr">Type B</bdi>: الـ <bdi dir="ltr">AC</bdi> حقها + <bdi dir="ltr">15</bdi>.</li><li><bdi dir="ltr">BC</bdi> والأذن الثانية <bdi dir="ltr">Type A</bdi>: + <bdi dir="ltr">30</bdi> عند <bdi dir="ltr">500</bdi>، + <bdi dir="ltr">25</bdi> عند <bdi dir="ltr">1k</bdi>، + <bdi dir="ltr">15</bdi> عند <bdi dir="ltr">2k</bdi> و<bdi dir="ltr">4k</bdi>.</li></ul>
+<h4>الـ <bdi dir="ltr">plateau</bdi> والـ <bdi dir="ltr">overmasking</bdi></h4><ul><li>رد: زِد الـ <bdi dir="ltr">noise</bdi> 5. ما رد: زِد الـ <bdi dir="ltr">tone</bdi> 5. إذا ثبت 3 مرات، هذا الـ <bdi dir="ltr">masked threshold</bdi>.</li><li>الـ <bdi dir="ltr">overmasking</bdi>: إذا الـ <bdi dir="ltr">noise</bdi> ناقص الـ <bdi dir="ltr">IA</bdi> وصل للـ <bdi dir="ltr">BC</bdi> حق الأذن المختبرة.</li></ul>
+<p class="hint" style="margin-top:10px">للخطوات بالتفصيل: <a href="masking.html"><bdi dir="ltr">Masking Assistant</bdi></a></p>
+</div>
+<div id="mlWrap"><p class="hint" style="margin-top:12px" dir="ltr">Masking level you presented to the opposite ear (dB EM). Leave blank if you did not mask.</p>
+<div class="scroll"><table class="aud" id="mlT"></table></div></div>
+<p class="hint" style="margin-top:12px">عبّ نتائج السمع أول، وبعدها اضغط الزر.</p>
+<button type="button" class="ghost" id="maskCheck" style="width:100%">Check masking</button>
+<div id="maskOut"></div>
+</details>
+
+<button class="go" id="go" type="submit">حلّل الحالة</button>
+</form>
+
+<section class="card slip hide" id="out">
+<h2><span>النتيجة</span><button class="ghost" id="copy" type="button">Copy</button></h2>
+<div class="status" id="status"></div>
+<div id="res"></div>
+<p class="disc">القرارات تطلع من قواعد علمية مكتوبة، والذكاء الاصطناعي يقرأ الصور بس. المعايير تختلف حسب الجهاز والعيادة. أداة تدريب ومساعدة، والقرار الأخير لك ولمشرفك.</p>
+</section>
+<section class="card hide" id="repCard">
+<h2>التقرير</h2>
+<p class="hint">جاهز للطباعة: الاسم ورقم الملف والتوقيع فاضية تعبّيها بنفسك. راجعه قبل ما تسلّمه.</p>
+<label for="subj">Subjective (editable)</label>
+<textarea id="subj" placeholder="Subjective..."></textarea>
+<p class="hint" id="subjSt" style="margin-top:4px"></p>
+<div class="btns" style="margin-top:10px"><button class="go" id="pdf" type="button" style="margin:0">Download PDF</button><button class="ghost" id="copyRep" type="button">Copy text</button></div>
+<div class="status" id="repStatus"></div>
+<div class="paperWrap" id="pw" dir="ltr"><div id="scaler"><div class="paper" id="paper"></div></div></div>
+</section>
+<p style="text-align:center;margin-top:18px"><button class="ghost" id="reset" type="button">حالة جديدة</button></p>
+<p class="credit" dir="ltr">Prepared by Emad Al-Harbi &amp; Khalid Al-Qahtani · Audiology Interns</p>
+</div>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LT=s=>String(s??'').split(/([A-Za-z0-9](?:[A-Za-z0-9 .,+\-–−≥≤<>%()/:=’'×~]*[A-Za-z0-9)%])?)/).map((p,i)=>i%2?`<bdi dir="ltr">${esc(p)}</bdi>`:esc(p)).join('');
+const ARN={R:'اليمين',L:'اليسار'};
+const F=[250,500,1000,2000,3000,4000,6000,8000],BCF=[500,1000,2000,4000];
+const CC_A=["Hearing difficulty","Sudden hearing loss","Tinnitus – unilateral","Tinnitus – bilateral","Vertigo / dizziness","Aural fullness","Otalgia","Otorrhea","Noise exposure","Ototoxic meds","Hearing aid candidacy","Problem with current hearing aid / CI"];
+const CC_P=["Failed newborn hearing screening","Speech / language delay","Parental concern about hearing","Recurrent ear infections","Risk factors (NICU, family history, CMV...)","Otorrhea","Ototoxic meds","Problem with current hearing aid / CI"];
+let CC=CC_A;
+const OTO=["Clear / normal TM","Wax – partial","Wax – occluding","TM perforation","Retracted TM","Effusion / bulging TM","Grommet / PE tube","Otorrhea / discharge","Other"];
+const TY=["","A","As","Ad","B","C"];
+const EN={R:'Right',L:'Left'};
+
+/* References (full list rendered at the end) */
+const REF={
+ J70:'Jerger (1970) – Clinical experience with impedance audiometry (tymp types A/As/Ad/B/C)',
+ JH76:'Jerger & Hayes (1976) – The cross-check principle in pediatric audiometry',
+ MH87:'Margolis & Heller (1987) – Screening tympanometry: criteria for medical referral (ECV/compliance norms)',
+ C81:'Clark (1981) – Uses and abuses of hearing loss classification (degree scale)',
+ ASHA05:'ASHA (2005) – Guidelines for manual pure-tone threshold audiometry (masking, IA)',
+ CLIN:'Clinic masking protocol – AC: ≥40 dB (headphones) / ≥70 dB (inserts) vs non-test BC; BC: ABG ≥15 dB',
+ ASHA88:'ASHA (1988) – Guidelines for determining threshold level for speech (SRT–PTA agreement)',
+ AAO19:'Chandrasekhar et al. (2019) – AAO-HNS Clinical Practice Guideline: Sudden Hearing Loss (Update)',
+ T14:'Tunkel et al. (2014) – AAO-HNS Clinical Practice Guideline: Tinnitus',
+ METZ:'Metz (1952) – Acoustic reflex at reduced sensation level in cochlear loss (recruitment)',
+ ABW69:'Anderson, Barr & Wedenberg (1969) – Acoustic reflex decay in retrocochlear lesions',
+ CAR50:'Carhart (1950) – Clinical application of bone conduction (Carhart notch, otosclerosis)',
+ MIN98:'Minor et al. (1998) – Superior semicircular canal dehiscence (third-window ABG with normal tymp)',
+ CO00:'Coles, Lutman & Buffin (2000) – Guidelines on the diagnosis of noise-induced hearing loss (4 kHz notch)',
+ ASHA94:'ASHA (1994) – Guidelines for audiologic management of individuals receiving cochleotoxic drug therapy',
+ SCH17:'Schwartz et al. (2017) – AAO-HNS Clinical Practice Guideline: Cerumen Impaction (Update)',
+ R16:'Rosenfeld et al. (2016) – AAO-HNS Clinical Practice Guideline: Otitis Media with Effusion',
+ DUB95:'Dubno et al. (1995) – Confidence limits for maximum word-recognition scores',
+ JCIH19:'Joint Committee on Infant Hearing (2019) – Year 2019 Position Statement: principles and guidelines for EHDI programs',
+ ASHA04:'ASHA (2004) – Guidelines for the audiologic assessment of children from birth to 5 years of age',
+ ND14:'Northern & Downs (2014) – Hearing in Children, 6th ed. (pediatric normal ≤15 dB HL)',
+ AAA06:'American Academy of Audiology (2006) – Guidelines for the audiologic management of adult hearing impairment',
+ AAA13:'American Academy of Audiology (2013) – Clinical practice guidelines: Pediatric amplification',
+ GOR97:'Gorga et al. (1997) – DPOAEs in ears with normal hearing and ears with hearing loss (OAEs usually absent beyond ~30–40 dB HL)',
+ STARR96:'Starr et al. (1996) – Auditory neuropathy (present OAEs with absent or abnormal ABR)',
+ BER05:'Berlin et al. (2005) – Absent or elevated middle ear muscle reflexes in auditory neuropathy/dys-synchrony',
+ YAC96:'Yacullo (1996) – Clinical Masking Procedures (initial and maximum masking, masking dilemma)',
+ HOOD60:'Hood (1960) – The principles and practice of bone conduction audiometry (plateau method)',
+ GEL:'Gelfand (2016) – Essentials of Audiology, 4th ed. (reflex patterns, retrocochlear signs, Stenger)'
+};
+
+/* ---------- build form ---------- */
+const sel=new Set();
+const ageY=()=>{const v=parseFloat($('age').value);return ok(v)?($('unit').value==='m'?v/12:v):NaN};
+const drawChips=()=>{const a=ageY(),nw=ok(a)&&a<5?CC_P:CC_A;if(nw!==CC||!$('chips').children.length){CC=nw;for(const c of[...sel])if(!CC.includes(c))sel.delete(c)}
+ $('chips').innerHTML=CC.map((c,i)=>`<button type="button" class="chip" aria-pressed="${sel.has(c)}" data-i="${i}">${c}</button>`).join('');
+ $('ccHint').textContent=CC===CC_P?'شكاوى الأطفال تحت 5 سنين.':''};
+let methTouched=false;
+const autoMeth=()=>{const a=ageY();if(!methTouched&&ok(a))$('meth').value=a<0.5?'abr':a<2.5?'vra_sf':a<5?'cpa':'conv';syncMeth()};
+const syncMeth=()=>{const m=$('meth').value,sf=m==='vra_sf';document.querySelectorAll('#audT tr.R.ac,#audT tr.L.ac').forEach(r=>r.classList.toggle('hide',sf));document.querySelectorAll('#audT tr.SF').forEach(r=>r.classList.toggle('hide',!sf));
+ $('mask').classList.toggle('hide',sf||m==='abr');$('maskBox').classList.toggle('hide',sf||m==='abr');$('trWrap').classList.toggle('hide',sf||m==='abr'||m==='vra_ins');
+ $('methHint').textContent={conv:'',vra_sf:'Soundfield is not ear-specific (better ear only). Enter results in the SF row.',vra_ins:'VRA with insert earphones: ear-specific.',cpa:'CPA: typically for ages 2.5 to 5 years.',abr:'Enter estimated thresholds (eHL) in the AC rows.'}[m]};
+$('age').addEventListener('input',()=>{drawChips();autoMeth();syncAdv()});$('unit').addEventListener('change',()=>{drawChips();autoMeth();syncAdv()});
+$('meth').addEventListener('change',()=>{methTouched=true;syncMeth()});
+$('chips').addEventListener('click',e=>{const b=e.target.closest('.chip');if(!b)return;const c=CC[b.dataset.i];sel.has(c)?sel.delete(c):sel.add(c);b.setAttribute('aria-pressed',sel.has(c))});
+const head=(n,s)=>`<h3><span>${s}</span>${n}</h3>`;
+$('otoEars').innerHTML=['R','L'].map(k=>`<div class="ear ${k}">${head(EN[k]+' ear',k=='R'?'○':'✕')}<div class="slot" data-k="oto${k}" data-t="Photo: eardrum (TM)"></div>
+<label for="o${k}">Otoscopy</label><select id="o${k}"><option value="">—</option>${OTO.map(o=>`<option>${o}</option>`).join('')}</select></div>`).join('');
+$('oaeEars').innerHTML=['R','L'].map(k=>`<div class="ear ${k}">${head(EN[k]+' ear',k=='R'?'○':'✕')}<label for="oae${k}">Result</label><select id="oae${k}"><option value="">Not tested</option><option>Present</option><option>Partially present</option><option>Absent</option></select></div>`).join('');
+const RO=['','Present','Elevated','Absent'];const ROL=x=>x||'Not tested';
+$('arEars').innerHTML=['R','L'].map(k=>`<div class="ear ${k}">${head(EN[k]+' ear',k=='R'?'○':'✕')}
+<label for="ri${k}">Ipsilateral</label><select id="ri${k}">${RO.map(o=>`<option value="${o}">${ROL(o)}</option>`).join('')}</select>
+<label for="rc${k}">Contralateral (stimulus in this ear)</label><select id="rc${k}">${RO.map(o=>`<option value="${o}">${ROL(o)}</option>`).join('')}</select>
+<label for="rd${k}">Reflex decay</label><select id="rd${k}"><option value="">Not tested</option><option>Negative</option><option>Positive</option></select></div>`).join('');
+const syncAdv=()=>{const a=ageY(),kidOAE=ok(a)&&a<=10,b=$('oaeBlock');
+ if(kidOAE){if(b.parentElement!==$('oaeCard'))$('oaeCard').append(b);$('oaeCard').classList.remove('hide');$('advList').textContent='Acoustic reflexes'}
+ else{if(b.parentElement!==$('advSlot'))$('advSlot').append(b);$('oaeCard').classList.add('hide');$('advList').textContent='Acoustic reflexes · DPOAEs'}};
+$('tyEars').innerHTML=['R','L'].map(k=>`<div class="ear ${k}">${head(EN[k]+' ear',k=='R'?'○':'✕')}
+<label for="t${k}">Tymp type</label><select id="t${k}">${TY.map(o=>`<option value="${o}">${o||'—'}</option>`).join('')}</select>
+<div class="tf tfA hide"><p class="hint" style="margin:8px 0 0">Normal: no values needed.</p></div>
+<div class="tf tfB hide"><label for="v${k}">ECV (ml)</label><input id="v${k}" inputmode="decimal" placeholder="e.g. 1.0"></div>
+<div class="tf tfC hide"><label for="p${k}">Peak pressure (daPa)</label><input id="p${k}" inputmode="text" placeholder="e.g. -150"></div>
+<div class="tf tfS hide"><label for="c${k}">Compliance (ml)</label><input id="c${k}" inputmode="decimal" placeholder="e.g. 0.2"></div></div>`).join('');
+const syncTy=()=>{for(const k of['R','L']){const t=$('t'+k).value,box=$('t'+k).closest('.ear'),show={A:'tfA',B:'tfB',C:'tfC',As:'tfS',Ad:'tfS'}[t];box.querySelectorAll('.tf').forEach(d=>d.classList.toggle('hide',!d.classList.contains(show)))}};
+$('tyEars').addEventListener('change',e=>{if(e.target.tagName==='SELECT')syncTy()});
+const fl=f=>f>=1000?f/1000+'k':f;
+$('audT').innerHTML=`<tr><th></th>${F.map(f=>`<th>${fl(f)}</th>`).join('')}</tr>`+
+ [['R','ac','R AC ○'],['L','ac','L AC ✕'],['U','bc','BC'],['SF','sf','SF (S)']].map(([k,t,n])=>`<tr class="${k} ${t}${k==='SF'?' hide':''}"><td>${n}</td>${F.map(f=>((t=='bc'||t=='mb')&&!BCF.includes(f))?'<td></td>':`<td><input id="${t==='sf'?'sf':t+k}${f}" inputmode="text" aria-label="${n} ${f} Hz"></td>`).join('')}</tr>`).join('');
+$('mlT').innerHTML=`<tr><th></th>${BCF.map(f=>`<th>${fl(f)}</th>`).join('')}</tr>`+[['R','ac','Noise · testing R AC'],['R','bc','Noise · testing R BC'],['L','ac','Noise · testing L AC'],['L','bc','Noise · testing L BC']].map(([k,t,n])=>`<tr class="${k}"><td>${n}</td>${BCF.map(f=>(false)?'<td></td>':`<td><input id="ml${t}${k}${f}" inputmode="numeric" aria-label="${n} ${f} Hz"></td>`).join('')}</tr>`).join('');
+$('mask').innerHTML='<span>Masking used:</span>'+['R','L'].map(k=>`<label><input type="checkbox" id="mac${k}">${k} AC</label>`).join('');
+$('speech').innerHTML=['R','L'].map(k=>`<div class="row"><div><label for="srt${k}">${k} SRT / SAT (dB)</label><input id="srt${k}" inputmode="numeric"></div><div><label for="wrs${k}">${k} WRS (%)</label><input id="wrs${k}" inputmode="numeric"></div></div>`).join('');
+
+/* ---------- photo slots ---------- */
+const imgs={};let imgVer=0,readVer=-1;
+const LBL={otoR:'Otoscopy photo – RIGHT ear',otoL:'Otoscopy photo – LEFT ear',tymp:'Tympanogram printout',audiogram:'Audiogram'};
+const shrink=async f=>{try{const bm=await createImageBitmap(f);const sc=Math.min(1,1600/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*sc);cv.height=Math.round(bm.height*sc);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(r,'image/jpeg',.88))}catch(_){return f}};
+const clearSlot=s=>{if(imgs[s.dataset.k]){delete imgs[s.dataset.k];imgVer++}s.innerHTML=`<label class="drop"><input type="file" accept="image/*" aria-label="${s.dataset.t}"><span class="txt"><b>${s.dataset.t}</b><br><small>كاميرا أو صورة من الجهاز</small></span><img class="hide" alt=""></label>`};
+document.querySelectorAll('.slot').forEach(clearSlot);
+document.addEventListener('change',async e=>{if(e.target.type!=='file')return;const s=e.target.closest('.slot');const f=e.target.files[0];if(!s||!f)return;
+ const b=await shrink(f);imgs[s.dataset.k]=b;imgVer++;const im=s.querySelector('img');im.src=URL.createObjectURL(b);im.classList.remove('hide');s.querySelector('.txt').classList.add('hide');
+ if(!s.querySelector('.x')){const x=document.createElement('button');x.type='button';x.className='x';x.textContent='×';x.setAttribute('aria-label','حذف الصورة');x.onclick=ev=>{ev.preventDefault();clearSlot(s)};s.querySelector('.drop').append(x)}});
+document.addEventListener('input',e=>{e.target.classList.remove('fromimg');const pv=document.querySelector('#readPrev .pv svg');if(pv&&e.target.closest('#audT'))pv.outerHTML=audSVG()});
+
+/* ---------- Claude reads images only ---------- */
+let sample=null;window.claude?.use?.('sample').then(s=>{sample=s}).catch(()=>{});
+const READ=keys=>`You are an experienced clinical audiologist transcribing results from photos. ONLY transcribe what you see; do not interpret or recommend.
+For the audiogram: first locate the frequency axis (top or bottom, 125/250–8000 Hz incl. 3k/6k half-octaves) and the dB HL axis (-10 at top to 120 at bottom, usually 10-dB grid lines; thresholds fall on 5-dB steps). For each symbol, align it vertically to the grid and round to the nearest 5 dB. Check each ear separately; a photo may be tilted or skewed, so use the grid lines, not the image edges. If two ears are on separate charts, map each correctly. Also read any SRT / WRS (SDS) values printed in a speech table. If masking levels are printed (e.g. a masking row or table), put them in masking_levels: the level in dB EM presented to the OPPOSITE ear while testing that ear.
+Images attached in this order: ${keys.map(k=>LBL[k]).join('; ')}.
+Audiogram symbols: Right AC = red O (masked: triangle), Right BC = < (masked: [), Left AC = blue X (masked: square), Left BC = > (masked: ]). BC (< or >) without masking is the same for both ears: put it in bc_unmasked (if both appear at a frequency, take the lower). Ignore masked BC symbols. BC is tested only at 500, 1000, 2000 and 4000 Hz. Soundfield = "S" (not ear-specific) goes in "sf". Thresholds in dB HL; "NR" if a no-response arrow.
+Otoscopy: choose the single best category from: ${OTO.join(' | ')}.
+Tympanogram: Jerger type (A, As, Ad, B, C), ECV ml, peak pressure daPa, compliance ml, per ear.
+Use null for anything not shown or not readable. Reply ONLY with JSON:
+{"ac":{"R":{"250":null,"500":null,"1000":null,"2000":null,"3000":null,"4000":null,"6000":null,"8000":null},"L":{...same}},"bc_unmasked":{"500":null,"1000":null,"2000":null,"4000":null},"bc_masked":{"R":{"500":null,"1000":null,"2000":null,"4000":null},"L":{...}},"sf":{"250":null,"500":null,"1000":null,"2000":null,"4000":null},"speech":{"R":{"srt":null,"wrs":null},"L":{"srt":null,"wrs":null}},"masking_levels":{"R":{"ac":{"500":null,"1000":null,"2000":null,"4000":null},"bc":{"500":null,"1000":null,"2000":null,"4000":null}},"L":{...same}},"masked":{"R":{"ac":false,"bc":false},"L":{"ac":false,"bc":false}},"tymp":{"R":{"type":null,"ecv":null,"peak":null,"comp":null},"L":{...}},"otoscopy":{"R":null,"L":null},"confidence":{"R":"high|medium|low|none","L":"high|medium|low|none"},"unreadable":"short note in Arabic about anything unclear, or empty"}
+confidence = how sure you are of that ear's audiogram thresholds ("none" if that ear is not on the audiogram or no audiogram was given). Be honest: use "medium" if any point could be off by 5 dB or symbols are ambiguous, "low" if the photo is blurry, cropped or the grid is hard to follow.`;
+const put=(id,v)=>{const el=$(id);if(!el||v==null||v==='')return;if(el.type==='checkbox'){if(v&&!el.checked){el.checked=true}return}if(el.value.trim())return;el.value=v;el.classList.add('fromimg')};
+const fill=d=>{for(const f of BCF){const u=d.bc_unmasked?.[f]??(()=>{const a=[d.bc?.R?.[f],d.bc?.L?.[f]].filter(x=>x!=null&&x!=='');if(!a.length)return null;const n=a.map(x=>/nr/i.test(x)?999:+x);const m=Math.min(...n);return m===999?'NR':m})();put('bcU'+f,u)}for(const f of F)put('sf'+f,d.sf?.[f]);for(const k of['R','L']){
+ for(const f of F)put('ac'+k+f,d.ac?.[k]?.[f]);for(const f of BCF)put('mb'+k+f,d.bc_masked?.[k]?.[f]);
+ put('mac'+k,d.masked?.[k]?.ac);for(const t of['ac','bc'])for(const f of F)put('ml'+t+k+f,d.masking_levels?.[k]?.[t]?.[f]);put('srt'+k,d.speech?.[k]?.srt);put('wrs'+k,d.speech?.[k]?.wrs);
+ const t=d.tymp?.[k]||{};if(TY.includes(t.type))put('t'+k,t.type);put('v'+k,t.ecv);put('p'+k,t.peak);put('c'+k,t.comp);
+ if(OTO.includes(d.otoscopy?.[k]))put('o'+k,d.otoscopy[k]);}syncTy()};
+
+/* ---------- read form ---------- */
+const bcM=(k,f)=>!!raw('mb'+k+f),bcId=(k,f)=>bcM(k,f)?'mb'+k+f:'bcU'+f;
+const N=id=>{const v=($(id)?.value||'').trim();if(!v)return NaN;if(/^nr$/i.test(v))return 120;return parseFloat(v)};
+const ear=k=>{const ac={},bc={},sf=$('meth').value==='vra_sf',ty=$('t'+k).value;F.forEach(f=>ac[f]=sf?NaN:N('ac'+k+f));BCF.forEach(f=>bc[f]=N(bcId(k,f)));
+ return{k,n:EN[k],ac,bc,oto:$('o'+k).value,oae:$('oae'+k).value,ri:$('ri'+k).value,rc:$('rc'+k).value,rd:$('rd'+k).value,type:$('t'+k).value,ecv:!ty||ty==='B'?N('v'+k):NaN,peak:!ty||ty==='C'?N('p'+k):NaN,comp:!ty||ty==='As'||ty==='Ad'?N('c'+k):NaN,srt:N('srt'+k),wrs:N('wrs'+k),mac:$('mac'+k).checked||F.some(f=>raw('mlac'+k+f)),mbc:BCF.some(f=>bcM(k,f)||raw('mlbc'+k+f))}};
+const ok=x=>Number.isFinite(x);
+const deg=p=>p<=15?'Normal':p<=25?'Slight':p<=40?'Mild':p<=55?'Moderate':p<=70?'Moderately-severe':p<=90?'Severe':'Profound';
+
+/* ---------- rules engine ---------- */
+function analyze(age,cc){
+ const E={R:ear('R'),L:ear('L')},C=[],T=[];
+ const chk=(lv,txt,ref,k,en)=>C.push({lv,txt:(k?(k==='R'?'الأذن اليمين: ':'الأذن اليسار: '):'')+txt,ref,en:en?(k?EN[k]+' ear: ':'')+en:''});
+ const done=(k,f)=>k==='B'?f(E.R)&&f(E.L):f(E[k]);
+ const test=(name,k,pri,why,ref)=>{if(name==='Acoustic reflexes (ipsi + contra)'&&done(k,e=>e.ri||e.rc))return;if(name==='Acoustic reflex decay'&&done(k,e=>e.rd))return;if(/^DPOAEs$/.test(name)&&done(k,e=>e.oae))return;T.push({name,k,pri,why,ref,cat:/^(Follow up|Referral|Urgent referral)/.test(name)?'ref':'clinic'});};
+ const ecvN=ok(age)&&age<=10?[0.4,1.0]:[0.6,1.5];
+ const meth=$('meth').value,peds=ok(age)&&age<5,kid=ok(age)&&age<18,cut=kid?15:25;
+ const ageTxt=!ok(age)?'':age<2?Math.round(age*12)+' شهر':(Math.round(age*10)/10)+' سنة';
+ const SF={ac:{}};F.forEach(f=>SF.ac[f]=meth==='vra_sf'?N('sf'+f):NaN);SF.has=[500,1000,2000].every(f=>ok(SF.ac[f]));SF.pta=SF.has?Math.round((SF.ac[500]+SF.ac[1000]+SF.ac[2000])/3):null;SF.loss=[500,1000,2000,4000].some(f=>SF.ac[f]>cut);
+ const SPN=!ok(age)||age>=5?'Speech audiometry (SRT + WRS)':age<2.5?'Speech awareness / detection threshold (SAT / SDT)':'Pediatric speech audiometry (SRT + picture-pointing WRS, e.g. WIPI / NU-CHIPS)';
+ for(const k of['R','L']){const e=E[k],a=e.ac,b=e.bc;
+  e.hasAud=[500,1000,2000].every(f=>ok(a[f]));
+  e.pta=e.hasAud?Math.round((a[500]+a[1000]+a[2000])/3):null;
+  e.hasBC=[500,1000,2000].some(f=>ok(b[f]));
+  e.abg=[500,1000,2000,4000].filter(f=>ok(a[f])&&ok(b[f])&&a[f]-b[f]>=15);
+  const loss=[500,1000,2000,4000].some(f=>a[f]>cut),bcl=BCF.some(f=>b[f]>cut);
+  e.cat=!e.hasAud?null:!loss?(e.abg.length>=2?'Normal AC + ABG':'Normal'):!e.hasBC?'Loss (no BC)':e.abg.length>=2?(bcl?'Mixed':'Conductive'):'Sensorineural';
+  e.cond=e.abg.length>=2;e.loss=loss;
+  if(!e.type&&ok(e.comp)){e.type=e.comp<=0.1?'B':ok(e.peak)&&e.peak<=-100?'C':e.comp<0.3?'As':e.comp>1.7?'Ad':'A';e.derived=true}
+  e.ecvS=!ok(e.ecv)?null:e.ecv>ecvN[1]?'high':e.ecv<ecvN[0]?'low':'normal';
+  e.normT=['A','As','Ad'].includes(e.type);
+ }
+ const any=E.R.hasAud||E.L.hasAud||SF.has;
+ for(const k of['R','L']){const e=E[k],o=e.oto,t=e.type;
+  /* Otoscopy */
+  if(/occluding/.test(o)){chk('bad','الشمع سادّ القناة، فنتائج الـ tymp والـ audiogram لهالأذن مؤقتة وما يعتمد عليها.','SCH17',k,'Occluding cerumen: results for this ear are provisional.');test('Cerumen management, then re-test',k,'Must','الشمع ممكن يسوي ABG ويغيّر الـ tymp.','SCH17')}
+  if(/discharge/.test(o)){chk('bad','فيه discharge: follow up with ENT، ولا تدخل probe أو insert في هالأذن.','GEL',k,'Active otorrhea: no probe/insert testing in this ear; follow up with ENT.');test('Follow up with ENT (active otorrhea)',k,'Must','discharge يحتاج تقييم وعلاج طبي قبل أي اختبار بالـ probe.','GEL');if(t)chk('warn','سويت tymp مع وجود discharge، انتبه للـ infection control.','GEL',k,'Probe testing was performed despite otorrhea (infection control).')}
+  if(/perforation/.test(o)){test('Follow up with ENT (TM perforation)',k,'Should','perforation يحتاج متابعة طبية.','GEL');test('Eustachian tube function test (inflation–deflation)',k,'Optional','مع الـ perforation تقدر تقيس وظيفة الـ Eustachian tube مباشرة.','GEL');
+   if(e.normT)chk('bad',`Perforation مع Type ${t} ما يركب: الـ perforation المفتوح يعطي Type B مع ECV عالي. راجع الـ otoscopy أو الـ tymp.`,'J70',k,`Perforation on otoscopy is inconsistent with a Type ${t} tympanogram; re-check.`);
+   else if(t==='B'&&e.ecvS==='high')chk('ok','Perforation + Type B مع ECV عالي: متوافقين.','MH87',k)}
+  if(/Effusion/.test(o)){if(!kid)test('Follow up with ENT (suspected middle-ear effusion)',k,'Should','شكل الـ TM يوحي بـ effusion.','R16');
+   if(e.normT)chk('bad',`شكل effusion في الـ otoscopy بس الـ tymp Type ${t}: ما يركب. effusion عادة يعطي Type B مع ECV طبيعي.`,'J70',k,`Otoscopic signs of effusion are inconsistent with a Type ${t} tympanogram; re-check.`);
+   else if(t==='B'&&e.ecvS!=='high')chk('ok','Effusion + Type B مع ECV طبيعي: متوافقين.','J70',k)}
+  if(/tube/.test(o)){if(t==='B'&&e.ecvS==='high')chk('ok','Tube + Type B مع ECV عالي: الـ tube مفتوح (patent).','MH87',k);
+   else if(t==='B')chk('warn','Tube + Type B مع ECV طبيعي/منخفض: ممكن الـ tube مسدود.','MH87',k,'PE tube with Type B and normal/low ECV: tube may be blocked.')}
+  if(/Retracted/.test(o)&&t==='C')chk('ok','Retracted TM + Type C: متوافقين (negative middle ear pressure).','J70',k);
+  if(/Clear/.test(o)&&t==='B'){if(e.ecvS==='high')chk('bad','TM طبيعي في الـ otoscopy بس Type B مع ECV عالي: يعني فيه perforation أو tube. ارجع شوف الـ TM مرة ثانية.','MH87',k,'Normal-appearing TM with Type B / high ECV: suspect perforation or patent tube; re-examine.');
+   else if(e.ecvS==='low')chk('bad','Type B مع ECV منخفض: غالباً الـ probe على جدار القناة أو مسدود. عدّل الـ probe وأعد الـ tymp.','MH87',k,'Type B with low ECV: probe likely occluded or against canal wall; repeat.');
+   else chk('warn','TM يبان طبيعي بس Type B: تأكد من الـ seal، أو فيه effusion ما يبان بالـ otoscopy.','J70',k,'Normal-appearing TM with Type B / normal ECV: check probe seal; effusion not visible otoscopically is possible.')}
+  if(t==='B'&&e.ecvS==='low'&&!/Clear/.test(o)){chk('bad','Type B مع ECV منخفض: الـ probe مسدود أو على جدار القناة. أعد الـ tymp.','MH87',k,'Type B with low ECV: probe likely occluded or against canal wall; repeat.');test('Repeat tympanometry (reposition probe)',k,'Must','ECV منخفض بشكل ما يناسب القناة.','MH87')}
+  if(e.derived)chk('warn',`الـ tymp type محسوب من الأرقام (${t})، اختره بنفسك للدقة.`,'J70',k,`Tympanogram type (${t}) derived from values; confirm visually.`);
+  if(e.ecvS&&e.ecvS!=='normal'&&t!=='B')chk('warn',`ECV ${e.ecv} ml ${e.ecvS==='high'?'أعلى':'أقل'} من المدى (${ecvN.join('–')} ml) مع Type ${t||'?'}: راجع الـ seal والأرقام.`,'MH87',k,`ECV ${e.ecv} ml is outside the expected range (${ecvN.join('–')} ml); verify.`);
+
+  /* Tymp vs audiogram (cross-check) */
+  if(e.hasAud&&e.hasBC&&t){
+   if(t==='A'&&e.cond){chk('bad',`Type A مع ${e.cat} (ABG ≥15 dB عند ${e.abg.length} ترددات): ما يركب. الأسباب: خطأ في الـ BC أو الـ masking، collapsed canal، ossicular fixation، أو third window (SSCD).`,'JH76',k,`Type A tympanogram with an air-bone gap ≥15 dB at ${e.abg.length} frequencies: cross-check inconsistency (consider BC/masking error, collapsed canal, ossicular fixation, third-window lesion).`);
+    test('Re-test BC with masking',k,'Must','أول شي تأكد إن الـ ABG حقيقي: masking وموضع الـ bone oscillator.','ASHA05');
+    test('Acoustic reflexes (ipsi + contra)',k,'Must','تفرّق بين الأسباب: reflexes present مع ABG تروح للـ third window (SSCD) أو artifact، وabsent تروح لمشكلة في الـ ossicles.','MIN98')}
+   else if(t==='As'&&e.cond){chk('ok','Type As + conductive component: متوافقين مع stiffness (مثل otosclerosis).','J70',k);
+    const n=ok(e.bc[2000])&&ok(e.bc[1000])&&ok(e.bc[4000])&&e.bc[2000]-Math.min(e.bc[1000],e.bc[4000])>=10;
+    if(n)chk('ok','فيه Carhart notch (BC أسوأ عند 2 kHz): يدعم otosclerosis.','CAR50',k);
+    test('Acoustic reflexes (ipsi + contra)',k,'Should','في الـ otosclerosis المتوقع إن الـ reflexes تكون absent أو فيها on-off pattern.','GEL')}
+   else if(t==='Ad'&&e.cond){chk('ok',`Type Ad + conductive component: متوافقين مع ossicular discontinuity${Math.max(...e.abg.map(f=>e.ac[f]-e.bc[f]))>=30?'، والـ ABG كبير ويدعم هذا':''}.`,'J70',k);test('Follow up with ENT (suspected ossicular pathology)',k,'Should','الـ pattern يوحي بمشكلة في الـ ossicles.','J70')}
+   else if(t==='Ad'&&!e.cond)chk('ok','Type Ad بدون ABG: غالباً TM flaccid أو فيه scar، وما يأثر على السمع.','J70',k);
+   else if(t==='B'&&e.ecvS!=='high'&&e.ecvS!=='low'&&!e.cond&&!/occluding/.test(o)){chk('bad','Type B مع ECV طبيعي (effusion) بس ما فيه ABG: ما يركب. الـ effusion عادة يسوي CHL تقريباً 20–30 dB.','R16',k,'Type B (normal ECV) without an air-bone gap: inconsistent; repeat tympanometry.');test('Repeat tympanometry (check seal)',k,'Must','تأكد من الـ tymp قبل ما تبني عليه.','JH76')}
+   else if(t==='B'&&e.cond)chk('ok','Type B + conductive component: متوافقين.','JH76',k);
+   else if(t==='C'){chk(e.abg.length&&Math.max(...e.abg.map(f=>e.ac[f]-e.bc[f]))>30?'warn':'ok',`Type C${e.cond?' مع ABG':''}: negative pressure (Eustachian tube dysfunction). الـ ABG المتوقع صغير، ولو كبير راجع.`,'J70',k,'Type C tympanogram: negative middle-ear pressure (possible Eustachian tube dysfunction).');test('Repeat tympanometry in 4–6 weeks',k,'Optional','Type C غالباً مؤقت، وإذا استمر يحتاج follow up with ENT.','R16');if(!ok(age)||age>=5)test('Eustachian tube function test (ETF)',k,'Optional','يقيس قدرة الـ Eustachian tube على موازنة الضغط (Toynbee / Valsalva).','GEL')}
+   else if(e.normT&&e.cat==='Sensorineural')chk('ok',`Type ${t} + sensorineural: متوافقين (الـ middle ear سليم).`,'JH76',k);
+   else if(e.normT&&e.cat==='Normal')chk('ok',`Type ${t} + سمع طبيعي: متوافقين.`,'JH76',k);
+  }
+  /* OAEs */
+  if(e.oae){const pres=e.oae==='Present',abs=e.oae==='Absent',ptaX=e.hasAud?e.pta:(SF.has?SF.pta:null),mx=e.hasAud?Math.max(...[1000,2000,4000].map(f=>e.ac[f]).filter(ok)):null;
+   if(pres&&t==='B')chk('warn','الـ OAEs present مع Type B: غريب، لأن الـ effusion عادة يمنع الـ OAEs. أعد الـ tymp.','GOR97',k,'OAEs present with a Type B tympanogram: re-check tympanometry.');
+   else if(abs&&(t==='B'||/occluding|Effusion|discharge/.test(e.oto)))chk('ok','الـ OAEs absent مع مشكلة في الـ middle ear: متوقع، وما تقدر تحكم على الـ cochlea لين يتحسن الـ middle ear.','GOR97',k);
+   else if(pres&&ptaX!=null&&ptaX>40&&!e.cond)chk('bad',`الـ OAEs present مع ${lc(deg(ptaX))} loss (PTA ${ptaX} dB HL) ما يركب: الـ OAEs عادة تختفي بعد 30–40 dB HL. فكّر في ANSD أو retrocochlear أو nonorganic loss.`,'STARR96',k,`OAEs present with PTA ${ptaX} dB HL: consider ANSD, retrocochlear lesion or nonorganic loss.`);
+   else if(abs&&e.hasAud&&e.cat==='Normal'&&e.normT)chk('warn','الـ OAEs absent مع سمع وtymp طبيعي: أعد الاختبار (الـ probe والإزعاج). وإذا تأكد، ممكن يكون بداية damage في الـ outer hair cells، مثل noise أو ototoxicity.','GOR97',k,'OAEs absent with normal thresholds and normal tympanogram: re-test; possible early outer hair cell damage.');
+   if(abs&&e.hasAud&&e.cat==='Normal'&&e.normT)test('Repeat DPOAEs (check probe fit and noise)',k,'Should','تتأكد إن الـ OAEs فعلاً absent قبل ما تفسرها.','GOR97');
+   else if(abs&&e.hasAud&&(e.cat==='Sensorineural'||e.cat==='Mixed'))chk('ok','الـ OAEs absent مع SNHL: متوافق، والإصابة في الـ cochlea (outer hair cells).','GOR97',k);
+   else if(pres&&e.hasAud&&e.cat==='Normal')chk('ok','الـ OAEs present مع سمع طبيعي: متوافق.','JH76',k);
+   else if(e.oae==='Partially present'&&e.hasAud&&mx!=null&&mx>25)chk('ok','الـ OAEs partially present: متوافق مع loss في بعض الترددات.','GOR97',k);
+   if(abs&&e.normT&&kid&&!e.hasAud)test(peds?'Diagnostic ABR (click + tone-burst)':'Pure-tone audiometry (AC + BC, masking as needed)',k,'Must','الـ OAEs absent والـ middle ear طبيعي: لازم تحدد الـ thresholds.',peds?'JCIH19':'ASHA05');
+   if(pres&&ptaX!=null&&ptaX>40&&!e.cond)test('ABR (rule out ANSD / retrocochlear lesion)',k,'Must','OAEs present مع loss واضح: الـ ABR يفرّق بين ANSD وretrocochlear وnonorganic.','STARR96');
+  }
+  /* Acoustic reflex results */
+  if(e.ri||e.rc||e.rd){const P=x=>x==='Present'||x==='Elevated',A=x=>x==='Absent';
+   if(t==='B'&&P(e.ri))chk('warn','الـ ipsilateral reflex present مع Type B: غريب، أعد الـ tymp.','GEL',k,'Ipsilateral reflex present with a Type B tympanogram: re-check tympanometry.');
+   if(e.cond&&e.normT&&P(e.ri))chk('warn','الـ reflexes present مع وجود air-bone gap: غالباً الـ middle ear سليم. فكّر في SSCD أو خطأ في الـ BC.','MIN98',k,'Reflexes present despite an air-bone gap: consider a third-window lesion (SSCD) or BC artifact.');
+   else if(e.cond&&A(e.ri))chk('ok','الـ ipsilateral reflex absent مع conductive loss: متوقع، لأن الـ probe في الأذن المصابة.','GEL',k);
+   if(e.cat==='Sensorineural'&&e.normT&&e.pta<=50&&A(e.ri)&&(A(e.rc)||!e.rc)){chk('bad',`الـ reflexes absent لما تحفّز هالأذن، والـ loss بس ${lc(deg(e.pta))} (PTA ${e.pta} dB HL): يوحي بإصابة retrocochlear (CN VIII).`,'GEL',k,`Absent reflexes with a ${lc(deg(e.pta))} SNHL: suggests a retrocochlear lesion.`);test('Follow up with ENT (retrocochlear work-up)',k,'Should','الـ reflexes absent أكثر من المتوقع للـ degree.','GEL')}
+   else if(e.cat==='Sensorineural'&&e.pta<=70&&P(e.ri)&&e.rd!=='Positive')chk('ok','الـ reflexes present مع SNHL: متوافق مع إصابة في الـ cochlea (reduced sensation level).','METZ',k);
+   else if(e.cat==='Sensorineural'&&e.pta>70&&A(e.ri))chk('ok','الـ reflexes absent مع severe loss: متوقع.','GEL',k);
+   if(e.cat==='Normal'&&e.normT&&A(e.ri))chk('warn','الـ ipsilateral reflex absent مع سمع وtymp طبيعي: أعد الاختبار. وإذا تأكد، فكّر في CN VII أو brainstem.','GEL',k,'Absent ipsilateral reflex with normal hearing and tympanogram: re-test; consider CN VII or brainstem involvement.');
+   else if(e.cat==='Normal'&&e.normT&&P(e.ri))chk('ok','الـ reflexes present مع سمع وtymp طبيعي: متوافق.','JH76',k);
+   if(e.oae==='Present'&&A(e.ri)&&e.loss)chk('bad','الـ OAEs present والـ reflexes absent مع hearing loss: يدعم ANSD.','BER05',k,'Present OAEs with absent reflexes: supports ANSD.');
+   if(e.rd==='Positive'){chk('bad','الـ reflex decay positive: علامة retrocochlear.','ABW69',k,'Positive acoustic reflex decay: retrocochlear sign.');test('Follow up with ENT (retrocochlear work-up)',k,'Must','الـ decay positive يحتاج imaging عشان تستبعد retrocochlear.','ABW69')}
+   else if(e.rd==='Negative')chk('ok','الـ reflex decay negative: ما فيه علامة retrocochlear.','ABW69',k);
+  }
+  /* Reflexes */
+  if(e.normT||t==='C'){if(e.cat==='Sensorineural')test('Acoustic reflexes (ipsi + contra)',k,'Should','في الـ cochlear loss: present عند reduced SL. absent أو elevated أكثر من المتوقع للـ degree: شك retrocochlear.','METZ');
+   else if(e.hasAud&&!e.cond)test('Acoustic reflexes (ipsi + contra)',k,'Optional','تكمّل الـ cross-check للـ middle ear والـ neural pathway.','GEL')}
+  if(t==='B'&&(E.R.hasAud||E.L.hasAud))chk('warn','الـ reflexes ما تنقاس والـ probe في أذن Type B، وتكون absent إذا الـ probe فيها.','GEL',k,'Acoustic reflexes cannot be measured with the probe in a Type B ear.');
+  /* Masking */
+  if(e.hasAud&&meth!=='abr'){const o2=E[k=='R'?'L':'R'];
+   const ins=$('tr').value==='ins'||meth==='vra_ins',IA=ins?70:40,trN=ins?'inserts':'headphones';
+   const needAC=F.some(f=>ok(e.ac[f])&&e.ac[f]-(ok(o2.bc[f])?o2.bc[f]:o2.ac[f])>=IA);
+   const needBC=BCF.some(f=>ok(e.ac[f])&&ok(e.bc[f])&&!bcM(k,f)&&e.ac[f]-e.bc[f]>=15);
+   if(needAC&&!e.mac){chk('warn',`الـ AC يحتاج masking: الفرق مع الـ BC في الأذن الثانية ≥${IA} dB (${trN})، وما فيه masking مسجّل.`,'CLIN',k,`Air-conduction thresholds require masking (≥${IA} dB difference to non-test BC with ${trN}); not recorded as masked.`);test('Re-test AC with masking',k,'Must',`الفرق ≥${IA} دB مع ${trN}، فممكن تكون cross-hearing من الأذن الثانية.`,'CLIN')}
+   e.mBCneed=needBC;if(needBC){chk('warn','الـ BC يحتاج masking: فيه ABG ≥15 dB، والـ IA للـ BC تقريباً 0 dB.','CLIN',k,'Bone-conduction thresholds require masking (air-bone gap ≥15 dB); not recorded as masked.');test('Re-test BC with masking',k,'Must','فيه ABG ≥15 dB، وبدون masking ما تعرف أي أذن تسمع الـ BC.','CLIN')}}
+  /* Speech */
+  if(e.hasAud&&ok(e.srt)&&Math.abs(e.srt-e.pta)>10){chk('bad',`SRT (${e.srt}) و PTA (${e.pta}) يختلفون أكثر من 10 dB: يا خطأ أو nonorganic loss.`,'ASHA88',k,`Poor SRT–PTA agreement (SRT ${e.srt} vs PTA ${e.pta} dB HL).`);test('Re-instruct and re-test PTA/SRT',k,'Must','التوافق المتوقع ±10 dB.','ASHA88')}
+  if(e.hasAud&&ok(e.wrs)&&e.wrs<70&&e.pta<=55){chk('warn',`WRS ${e.wrs}% أقل من المتوقع لـ PTA ${e.pta} dB: شك retrocochlear.`,'DUB95',k,`Word recognition (${e.wrs}%) poorer than expected for PTA ${e.pta} dB HL.`);test('Acoustic reflex decay',k,'Should','الـ WRS أسوأ من الـ degree.','ABW69');test('Follow up with ENT (retrocochlear work-up)',k,'Should','WRS ما يتناسب مع الـ PTA.','GEL')}
+  if(e.hasAud&&e.loss&&!ok(e.srt)&&meth!=='abr')test(SPN,k,'Should',SPN.startsWith('Speech aw')?'تقيس استجابة الطفل للكلام، وتأكد نتيجة الـ VRA.':'تتأكد من الـ PTA وتقيس الـ speech recognition.','ASHA88');
+  if(e.hasAud&&e.loss&&!e.hasBC&&meth!=='abr')test('Bone conduction (to determine type of loss)',k,'Must','بدون BC ما تعرف إذا الـ loss conductive أو sensorineural.','ASHA05');
+  /* Noise notch */
+  if(e.hasAud&&ok(e.ac[2000])&&ok(e.ac[8000])&&[3000,4000,6000].some(f=>ok(e.ac[f])&&e.ac[f]-e.ac[2000]>=10&&e.ac[f]-e.ac[8000]>=10)){chk('ok','فيه notch عند 3–6 kHz مع recovery عند 8 kHz: pattern الـ noise.','CO00',k);if(cc.has('Noise exposure'))test('DPOAEs + hearing protection counselling',k,'Should','notch مع تاريخ noise exposure.','CO00')}
+  if(['Sensorineural','Mixed'].includes(e.cat)&&e.pta>25&&!($('ha').value==='B'||$('ha').value===k)&&!cc.has('Sudden hearing loss'))test(kid?'Pediatric hearing aid evaluation':'Hearing aid evaluation',k,kid?'Should':'Optional',`PTA ${e.pta} dB (${deg(e.pta)}).`,'C81');
+  if(e.cond&&e.loss)test('Follow up with ENT (conductive component)',k,'Should','الـ conductive loss يحتاج تقييم طبي قبل الـ amplification.','GEL');
+ }
+ /* Both ears */
+ const exp=!ok(age)?'conv':age<0.5?'abr':age<2.5?'vra':age<5?'cpa':'conv';
+ if(!any){if(exp==='abr')test('Diagnostic ABR (click + tone-burst)','B','Must','تحت 6 شهور الـ behavioral testing ما يعتمد عليه، فالـ thresholds تتقدّر بالـ ABR.','JCIH19');
+  else if(exp==='vra')test('VRA (insert earphones if tolerated)','B','Must','من 6 شهور لين تقريباً سنتين ونص، هذا الـ behavioral test المناسب.','ASHA04');
+  else if(exp==='cpa')test('Conditioned play audiometry (CPA)','B','Must','من تقريباً سنتين ونص لين 5 سنين.','ASHA04');
+  else test('Pure-tone audiometry (AC + BC, masking as needed)','B','Must','ما فيه audiogram، وهو الأساس لكل الباقي.','ASHA05')}
+ if(!E.R.type&&!E.L.type&&!/discharge/.test(E.R.oto+E.L.oto))test(ok(age)&&age<0.5?'1000 Hz probe-tone tympanometry':'Tympanometry','B',ok(age)&&age<5?'Must':'Should','لازم للـ cross-check، وحالة الـ middle ear تأثر على الـ OAEs بعد.','JH76');
+ if(E.R.hasAud&&E.L.hasAud){const P=[500,1000,2000,3000,4000];let run=0,asym=false;for(const f of P){const d=Math.abs(E.R.ac[f]-E.L.ac[f]);run=ok(d)&&d>=15?run+1:0;if(run>=2)asym=true}
+  if(asym&&(E.R.loss||E.L.loss)){const w=E.R.pta>E.L.pta?'R':'L';chk('bad',`فيه asymmetry (فرق ≥15 dB عند ترددين متتاليين)${E[w].cond?'.':'. مع SNHL هذا red flag للـ retrocochlear.'}`,'GEL',null,'Interaural asymmetry (≥15 dB at two adjacent frequencies).');
+   if(!E[w].cond){test('Acoustic reflexes (ipsi + contra)','B','Must','الـ asymmetric SNHL يحتاج screening للـ retrocochlear، ابدأ بالـ reflexes.','ABW69');test('Acoustic reflex decay',w,'Must','decay في الأذن الأسوأ يدعم شك retrocochlear.','ABW69');test('Speech audiometry (SRT + WRS)','B','Must','WRS ضعيف في الأذن الأسوأ يقوّي الشك.','GEL');test('Follow up with ENT (asymmetric SNHL, MRI)',w,'Must','الـ asymmetric SNHL يحتاج استبعاد vestibular schwannoma.','T14')}}
+  if(!peds&&ok(E.R.pta)&&Math.abs(E.R.pta-E.L.pta)>=20&&(ok(E.R.srt)&&Math.abs(E.R.srt-E.R.pta)>10||ok(E.L.srt)&&Math.abs(E.L.srt-E.L.pta)>10))test('Stenger test',E.R.pta>E.L.pta?'R':'L','Should','loss من جهة وحدة مع SRT ما يطابق الـ PTA.','GEL');
+  if(E.R.cat==='Normal'&&E.L.cat==='Normal'&&cc.has('Hearing difficulty'))test('DPOAEs + speech-in-noise (e.g. QuickSIN)','B','Should','الـ audiogram طبيعي بس فيه شكوى، فدوّر على مشاكل ما يكشفها الـ PTA.','GEL');
+ }
+ if(cc.has('Sudden hearing loss')){chk('bad','Sudden hearing loss: urgent referral to ENT. المعيار ≥30 dB عند 3 ترددات متتالية خلال 72 ساعة، وأول شي تفرّق SNHL عن CHL.','AAO19',null,'Reported sudden hearing loss: urgent ENT referral recommended.');test('Urgent referral to ENT (sudden SNHL)','B','Must','العلاج بالـ steroids أفضل إذا بدأ بدري.','AAO19');if(!E.R.hasBC&&!E.L.hasBC)test('Bone conduction / Weber to confirm SNHL vs CHL','B','Must','الـ guideline يطلب تفرّق النوع.','AAO19')}
+ if(cc.has('Tinnitus – unilateral')){test('Follow up with ENT (unilateral tinnitus)','B','Should','الـ unilateral tinnitus من الأسباب اللي تستاهل imaging.','T14');test('Acoustic reflex decay','B','Optional','screening للـ retrocochlear.','ABW69')}
+ if(cc.has('Tinnitus – unilateral')||cc.has('Tinnitus – bilateral')){test('Tinnitus pitch & loudness matching + MML','B','Optional','يوصف الـ tinnitus ويساعد في الـ management.','T14');if(E.R.cat==='Normal'&&E.L.cat==='Normal')test('Extended high-frequency audiometry + DPOAEs','B','Should','tinnitus مع audiogram طبيعي: دوّر على damage بالترددات العالية.','T14')}
+ if(cc.has('Vertigo / dizziness')){test('Vestibular assessment (VNG / vHIT)','B','Should','الدوخة تحتاج تقييم vestibular.','GEL');if(['R','L'].some(k=>E[k].type==='A'&&E[k].cond))chk('warn','دوخة + ABG مع Type A: فكّر في SSCD.','MIN98',null,'Dizziness with ABG and Type A tympanogram: consider third-window lesion (SSCD).')}
+ if(cc.has('Ototoxic meds'))test('Baseline PTA + extended high frequencies (9–16 kHz) + DPOAEs','B','Must','الـ ototoxicity تبدأ بالترددات العالية، وتحتاج baseline ومتابعة.','ASHA94');
+
+ /* Hearing aid / device rules */
+ const ha=$('ha').value,hat=$('hat').value,haE=ha==='B'?['R','L']:ha?[ha]:[],ci=/Cochlear/.test(hat),baha=/BAHA/.test(hat);
+ if(ha){const haTxt=`${ha==='B'?'Bilateral':EN[ha]} ${hat||'device'}`;
+  for(const k of haE){const e=E[k];
+   if(!ci&&!baha&&e.cat==='Normal'&&!/CROS/.test(hat))chk('bad',`يستخدم سماعة في الـ ${EN[k]} ear بس السمع فيها طبيعي: ما يركب. تأكد من الأذن أو أعد الاختبار.`,'JH76',k,'Hearing aid fitted to an ear with normal thresholds: verify.');
+   if(baha&&e.cat==='Sensorineural'&&e.pta>45)chk('warn','BAHA مع SNHL واضح: الـ BAHA يناسب أكثر conductive أو mixed أو SSD. راجع الـ candidacy.','GEL',k,'Bone-anchored device with significant SNHL: review candidacy.');
+   if(/discharge/.test(e.oto)&&!baha&&!ci)chk('warn','فيه discharge: وقف استخدام السماعة في هالأذن لين يتعالج.','GEL',k,'Active otorrhea: suspend hearing aid use in this ear until treated.')}
+  if(ci){test('Aided soundfield thresholds with CI','B','Should','تتأكد إن الـ CI يعطي audibility كافي (المتوقع تقريباً 20–30 dB HL).','GEL');
+   if(cc.has('Problem with current hearing aid / CI'))test('Follow up with CI center (mapping)','B','Should','الشكوى من الـ CI تحتاج mapping في مركز الزراعة.','GEL')}
+  else{const prob=cc.has('Problem with current hearing aid / CI');
+   if(prob)test('Hearing aid check (listening check + electroacoustic analysis)','B','Must','أول شي تأكد إن السماعة شغالة صح قبل أي شي ثاني.','GEL');
+   if(any)test('Hearing aid reprogramming to current audiogram','B',prob?'Must':'Should','حدّث البرمجة على النتائج الجديدة.','GEL');
+   test('Real-ear measurement (REM) verification','B',prob?'Should':'Optional','تتأكد إن الـ gain مطابق للـ prescriptive target (NAL / DSL).','GEL');
+   if(!peds)test('Aided speech-in-noise (e.g. QuickSIN)','B','Optional','يقيس الـ benefit الفعلي للسماعة.','GEL')}
+  chk('ok',`يستخدم: ${haTxt}. شيل السماعة قبل الـ otoscopy والـ tymp.`,'GEL',null,'');
+ }
+ /* Pediatric / age-appropriate rules */
+ if(ok(age)){
+  const mk=meth.startsWith('vra')?'vra':meth,NM={abr:'ABR / ASSR',vra:'VRA',cpa:'CPA',conv:'conventional audiometry'};
+  if(any&&mk!=='abr'&&mk!==exp&&!(exp==='cpa'&&mk==='vra'))chk(exp==='abr'||(exp==='vra'&&mk==='conv')?'bad':'warn',`عمره ${ageTxt}، والطريقة المسجلة ${NM[mk]}. المناسب لهالعمر ${NM[exp]}.`,'ASHA04',null,`${NM[mk]} is not the typical method for a child of this age; ${NM[exp]} recommended.`);
+  if(age<0.5&&(E.R.type||E.L.type))chk('warn','تحت 6 شهور: لازم الـ tymp يكون بـ 1000 Hz probe tone، لأن الـ 226 Hz ممكن يطلع طبيعي حتى مع وجود effusion.','JCIH19',null,'Under 6 months: tympanometry should use a 1000 Hz probe tone.');
+  if(kid&&!E.R.oae&&!E.L.oae)test('DPOAEs','B',peds?'Must':'Should','الـ DPOAEs سريعة وobjective، وتشيّك على الـ outer hair cells وتأكد باقي النتائج.','JH76');
+  if(meth==='vra_sf'){chk('warn','الـ soundfield VRA مو ear-specific: النتيجة تمثل الأذن الأحسن بس.','ASHA04',null,'Soundfield results reflect the better-hearing ear only (not ear-specific).');
+   if(SF.has)chk(SF.loss?'warn':'ok',`Soundfield PTA ${SF.pta} dB HL (${SF.loss?'فوق':'ضمن'} حد الطبيعي للأطفال ≤15 dB).`,'ND14',null,SF.loss?`Soundfield PTA ${SF.pta} dB HL: elevated thresholds in at least the better ear.`:'');
+   if(SF.has)test('VRA with insert earphones (ear-specific)','B',SF.loss?'Must':'Should','تحتاج نتيجة لكل أذن لحالها.','ASHA04');
+   if(SF.loss)test('ABR (ear-specific thresholds)','B','Should','يأكد الـ thresholds لكل أذن ويستبعد ANSD.','JCIH19')}
+  const pSN=['R','L'].some(k=>['Sensorineural','Mixed'].includes(E[k].cat))||(SF.loss&&['R','L'].every(k=>E[k].normT));
+  if(kid&&pSN){test('Referral to ophthalmology','B','Should','الـ JCIH يوصي بفحص عيون لكل طفل عنده permanent hearing loss (مثل Usher syndrome).','JCIH19');
+   test('Referral to genetics','B','Optional','لمعرفة سبب الـ hearing loss.','JCIH19');
+   test('Follow up with ENT (etiologic evaluation)','B','Should','تقييم طبي لسبب الـ permanent hearing loss.','JCIH19');
+   test(peds?'Referral to early intervention / speech-language therapy':'Referral to speech-language evaluation','B','Should','تقييم ومتابعة اللغة والكلام مع الـ hearing loss.','JCIH19')}
+  if(kid&&['R','L'].some(k=>E[k].type==='B'&&E[k].ecvS!=='high'&&E[k].ecvS!=='low')){test('Repeat tympanometry in 3 months (OME)','B','Should','الـ OME عند الأطفال غالباً يروح لحاله، والـ guideline يوصي بـ watchful waiting لمدة 3 شهور.','R16');
+   test('Follow up with ENT (OME)','B',cc.has('Speech / language delay')||['R','L'].some(k=>E[k].loss)?'Should':'Optional','إذا استمر الـ effusion 3 شهور أو أكثر، أو معه hearing loss أو تأخر في الكلام.','R16')}
+  if(cc.has('Failed newborn hearing screening'))test('Diagnostic ABR + OAEs (complete by 3 months of age)','B','Must','حسب الـ 1-3-6 benchmarks: screening بعمر شهر، تشخيص بعمر 3 شهور، تدخّل بعمر 6 شهور.','JCIH19');
+  if(cc.has('Speech / language delay')&&!pSN)test('Referral to speech-language evaluation','B','Should','تأخر الكلام يحتاج تقييم لغوي، مع تأكيد إن السمع سليم.','ASHA04');
+  if(cc.has('Risk factors (NICU, family history, CMV...)'))test('Audiological monitoring (JCIH risk-factor schedule)','B','Should','بعض الـ risk factors تسبب hearing loss متأخر أو progressive.','JCIH19');
+  if(cc.has('Recurrent ear infections'))test('Follow up with ENT (recurrent otitis media)','B','Optional','تكرار الالتهابات يحتاج متابعة طبية.','R16');
+ }
+ const MP=maskPlan(E,chk,test);
+ const AMP=ampRec(E,SF,cc,age,test);
+ for(const k of['R','L'])if(AMP.A[k]&&['ssd','ci','no','hold','pend'].includes(AMP.A[k].st)){for(let i=T.length-1;i>=0;i--){const x=T[i];if(x.k===k&&/^(Pediatric hearing aid evaluation|Hearing aid evaluation)$/.test(x.name)&&AMP.A[k].st!=='ci')T.splice(i,1);if(x.k===k&&AMP.A[k].st==='ssd'&&x.name==='Referral for cochlear implant candidacy evaluation')T.splice(i,1)}}
+ /* merge duplicates */
+ const P={Must:0,Should:1,Optional:2},m=new Map();
+ for(const x of T){const g=m.get(x.name);if(!g){m.set(x.name,{...x,ks:new Set([x.k])});continue}g.ks.add(x.k);if(P[x.pri]<P[g.pri]){g.pri=x.pri;g.why=x.why;g.ref=x.ref}}
+ const tests=[...m.values()].map(x=>({...x,ear:x.ks.has('B')||(x.ks.has('R')&&x.ks.has('L'))?'Both':EN[[...x.ks][0]]})).sort((a,b)=>P[a.pri]-P[b.pri]);
+ const ord={bad:0,warn:1,ok:2};C.sort((a,b)=>ord[a.lv]-ord[b.lv]);
+ return{E,C,tests,SF,meth,age,AMP,cc,MP};
+}
+
+/* ---------- masking assistant ---------- */
+const OEC={500:30,1000:25,2000:15,3000:15,4000:15},BCLIM={500:45,1000:60,2000:70};
+function maskPlan(E,chk,test){const m=$('meth').value,ins=$('tr').value==='ins'||m==='vra_ins',IA=ins?70:40,rows=[],NN={};
+ if(m==='vra_sf'||m==='abr')return{rows,IA,ins,NN,E};
+ for(const f of BCF){const u=N('bcU'+f);if(BCLIM[f]&&ok(u)&&!isNR('bcU'+f)&&u>BCLIM[f])chk('warn',`الـ BC عند ${hz([f])} (${u} dB HL) أعلى من حد الجهاز (${BCLIM[f]} dB HL): سجّله NR.`,'CLIN',null,`Unmasked BC at ${hz([f])} above the output limit (${BCLIM[f]} dB HL): record as NR.`)}
+ for(const k of['R','L']){const e=E[k],nk=k==='R'?'L':'R',o=E[nk];if(!e.hasAud)continue;
+  const noOE=o.type==='B'||o.cond;
+  for(const f of F){const acT=e.ac[f],acN=o.ac[f];if(!ok(acT)||!ok(acN)||isNR('ac'+k+f))continue;
+   const isB=BCF.includes(f),u=isB&&ok(N('bcU'+f))&&!isNR('bcU'+f)?N('bcU'+f):null;
+   const bcTe=isB&&bcM(k,f)&&ok(N('mb'+k+f))&&!isNR('mb'+k+f)?N('mb'+k+f):u;
+   const bcN=isB&&bcM(nk,f)&&ok(N('mb'+nk+f))&&!isNR('mb'+nk+f)?N('mb'+nk+f):u;
+   const nteCond=u!=null&&ok(acN)&&acN-u>=15;
+   const add=(t,iml,how,lim,limHow,why,masked)=>{const ml=N('ml'+t.toLowerCase()+k+f),hit=lim!=null&&iml>=lim,dil=hit&&nteCond,tight=hit&&!nteCond;
+    const st=ok(ml)?(ml<iml?'under':(lim!=null&&ml>=lim&&!tight?'over':'ok')):(dil?'dil':tight?'tight':'plan');rows.push({k,nk,f,t,iml,how,lim,limHow,ml,st,dil,tight,why,masked})};
+   const ref=bcN??acN,dAC=acT-ref;NN[k+'AC']=Math.max(NN[k+'AC']??-99,dAC);
+   if(dAC>=IA)add('AC',acN+10,`${EN[nk]} AC ${acN} + 10`,bcTe!=null?bcTe+IA:null,bcTe!=null?`BC ${bcTe} + IA ${IA}`:'',`${EN[k]} AC ${acT} − ${bcN!=null?'BC':EN[nk]+' AC'} ${ref} = ${dAC} dB ≥ ${IA} dB`,null);
+   if(u!=null){const g=acT-u;NN[k+'BC']=Math.max(NN[k+'BC']??-99,g);
+    if(g>=15){const c=noOE?15:(OEC[f]??15);add('BC',acN+c,`${EN[nk]} AC ${acN} + ${c} (${noOE?'Type B, no occlusion effect':'Type A, occlusion effect'})`,bcTe+IA,`${bcTe===u?'BC':EN[k]+' masked BC'} ${bcTe} + IA ${IA}`,`ABG = ${EN[k]} AC ${acT} − BC ${u} = ${g} dB ≥ 15 dB`,bcM(k,f)?raw('mb'+k+f):null)}}
+  }}
+ for(const r of rows){const w=`${r.t} ${hz([r.f])}`;
+  if(r.st==='over'){chk('bad',`Overmasking عند ${w}: الـ noise ${r.ml} dB EM وصلت للحد (${r.lim} dB EM). الـ masked threshold ممكن يطلع أسوأ من الحقيقي، أعد بـ noise أقل.`,'YAC96',r.k,`Overmasking, ${w}: ${r.ml} dB EM ≥ ${r.lim} dB EM.`);test('Re-test with a correct masking level',r.k,'Must','مستوى الـ masking المسجل يسوي overmasking.','YAC96')}
+  else if(r.st==='under')chk('warn',`Undermasking عند ${w}: الـ noise ${r.ml} dB EM أقل من البداية (${r.iml} dB EM)، فممكن يبقى cross-hearing.`,'YAC96',r.k,`Undermasking, ${w}: ${r.ml} dB EM < ${r.iml} dB EM.`)}
+ for(const k of['R','L']){const d=rows.filter(r=>r.k===k&&r.st==='dil');if(!d.length)continue;const lst=['AC','BC'].map(t=>{const fs=d.filter(r=>r.t===t).map(r=>r.f);return fs.length?`${t} at ${hz(fs)}`:''}).filter(Boolean).join('; ');
+  chk('bad',`Masking dilemma (${lst}): الـ noise اللي تبدأ فيها توصل للـ overmasking من البداية.${ins?' سجّلها unmaskable وسو cross-check بالـ tymp والـ reflexes والـ ABR.':' جرّب inserts (IA تقريباً 70 dB).'}`,'YAC96',k,`Masking dilemma (${lst}).`);
+  if(!ins)test('Re-test with insert earphones (masking dilemma)',k,'Must','الـ inserts ترفع الـ IA وتوسّع الـ masking range.','YAC96')}
+ return{rows,IA,ins,NN,E}}
+function maskHTML(r){const{rows,IA,ins,E}=r.MP;if(!E||!(E.R.hasAud||E.L.hasAud))return'';let h='';
+ const chip=x=>x.st==='dil'?`<span class="ast bad">${LT(hz([x.f]))}: ${LT('dilemma')}</span>`:x.st==='over'?`<span class="ast bad">${LT(hz([x.f]))}: ${LT('overmasking')}</span>`:x.st==='under'?`<span class="ast warn">${LT(hz([x.f]))}: ${LT('undermasking')}</span>`:`<span class="ast ok">${LT(hz([x.f]))}: ابدأ ${LT(String(x.iml))}</span>`;
+ for(const k of['R','L']){if(!E[k].hasAud)continue;const rk=rows.filter(x=>x.k===k);
+  if(!rk.length){h+=`<li class="ok"><b>الأذن ${ARN[k]}:</b> ما تحتاج ${LT('masking')}.</li>`;continue}
+  for(const t of['BC','AC']){const Ls=rk.filter(x=>x.t===t);if(!Ls.length)continue;const bad=Ls.some(x=>x.st==='dil'||x.st==='over');
+   h+=`<li class="${bad?'bad':'ok'}"><b>الأذن ${ARN[k]} · ${LT(t)}:</b> حط الـ ${LT('noise')} في الأذن ${ARN[x0(Ls).nk]}.<div class="chips2">${Ls.map(chip).join('')}</div>${Ls.some(x=>x.st==='dil')?`<p>${LT('Masking dilemma')}: ما يمديك تزيد الـ ${LT('noise')} بدون ${LT('overmasking')}. ${ins?`سجّله ${LT('unmaskable')}.`:`جرّب ${LT('inserts')}.`}</p>`:`<p>ابدأ من الرقم، وزِد 5 5 لين يثبت الـ ${LT('threshold')} (${LT('plateau')}).</p>`}</li>`}}
+ return`<h3>الـ ${LT('Masking')}</h3><p class="disc" style="margin:0 0 8px">بروتوكول العيادة (${LT(ins?'inserts, IA 70':'headphones, IA 40')}). للخطوات بالتفصيل افتح <a href="masking.html">${LT('Masking Assistant')}</a>.</p><ul class="ck mk">${h}</ul>`}
+const x0=a=>a[0];
+
+/* ---------- amplification candidacy ---------- */
+function ampRec(E,SF,cc,age,test){
+ const kid=ok(age)&&age<18,ha=$('ha').value,hat=$('hat').value,A={R:null,L:null},notes=[];
+ if(SF.has&&!E.R.hasAud&&!E.L.hasAud){notes.push({t:'Ear-specific thresholds are needed before a hearing aid can be fitted (insert-earphone VRA or ABR).',ta:'تحتاج نتيجة لكل أذن لحالها قبل السماعة (VRA بالـ inserts أو ABR).',ref:'AAA13'});return{A,notes}}
+ for(const k of['R','L']){const e=E[k];if(!e.hasAud)continue;
+  const pta=e.pta,wrs=e.wrs,poorW=ok(wrs)&&wrs<50,maxABG=e.abg.length?Math.max(...e.abg.map(f=>e.ac[f]-e.bc[f])):0;let x;
+  if(e.cat==='Normal'||e.cat==='Normal AC + ABG')x={st:'no',h:'Not a hearing aid candidate',w:'Hearing within normal limits.',har:'ما يحتاج سماعة',war:'السمع ضمن الطبيعي.'};
+  else if(cc.has('Sudden hearing loss'))x={st:'hold',h:'Defer amplification',w:'Sudden hearing loss: medical (ENT) management comes first; reassess hearing after treatment.',har:'أجّل السماعة',war:'Sudden hearing loss: العلاج عند الـ ENT أول، وبعدها أعد تقييم السمع.',ref:'AAO19'};
+  else if(/discharge/.test(e.oto))x={st:'hold',h:'Defer ear-level fitting',w:'Active otorrhea: treat first. If drainage is chronic, a bone-conduction device may be considered.',har:'أجّل السماعة',war:'فيه discharge: يتعالج أول. وإذا الإفرازات مزمنة، ممكن bone-conduction device.',ref:'GEL'};
+  else if((e.cat==='Conductive'||e.cat==='Mixed')&&e.mBCneed)x={st:'pend',h:'Decision pending masked bone conduction',w:`An apparent ${lc(e.cat)} loss with unmasked BC: re-test BC with masking to confirm the type of loss before deciding on amplification.`,har:'انتظر الـ masked BC',war:`شكله ${lc(e.cat)} بس الـ BC بدون masking: سو masking للـ BC وتأكد من نوع الـ loss قبل قرار السماعة.`,ref:'ASHA05'};
+  else if(e.cat==='Conductive'||e.cat==='Mixed')x={st:'cond',h:'Candidate after medical clearance',w:`${e.cat} hearing loss: ENT evaluation first, as the conductive component may be medically or surgically correctable. If not, a conventional hearing aid${maxABG>=30?', or a bone-conduction device given the large air-bone gap':''}.`,har:'يستاهل سماعة بعد الـ ENT',war:`${e.cat} loss: الـ ENT يشوفه أول، لأن الجزء الـ conductive ممكن ينعالج. وإذا ما انعالج: hearing aid عادية${maxABG>=30?'، أو bone-conduction device لأن الـ ABG كبير':''}.`,ref:'AAA06'};
+  else if(e.oae==='Present'&&pta>40&&e.cat==='Sensorineural')x={st:'pend',h:'Decision pending ABR',w:'OAEs are present despite a significant loss: rule out ANSD with ABR before fitting, as hearing aids may give limited benefit in ANSD.',har:'انتظر الـ ABR',war:'الـ OAEs present مع loss واضح: استبعد ANSD بالـ ABR قبل السماعة، لأن فايدتها محدودة في الـ ANSD.',ref:'STARR96'};
+  else if(e.cat==='Loss (no BC)')x={st:'pend',h:'Decision pending bone conduction',w:'Type of loss unknown: complete BC testing before deciding on amplification.',har:'انتظر الـ BC',war:'نوع الـ loss مو معروف: سو BC قبل قرار السماعة.',ref:'ASHA05'};
+  else if(pta>90||(pta>70&&poorW)){x={st:'ci',h:'Refer for cochlear implant candidacy evaluation',w:`${deg(pta)} sensorineural hearing loss (PTA ${pta} dB HL)${poorW?` with poor word recognition (${wrs}%)`:''}: limited benefit is expected from hearing aids. A power hearing-aid trial can run while the CI evaluation is arranged.`,har:'حوّله لتقييم CI',war:`${deg(pta)} SNHL (PTA ${pta} dB HL)${poorW?` والـ WRS ضعيف (${wrs}%)`:''}: فايدة السماعة محدودة. جرّب power hearing aid لين يخلص تقييم الـ CI.`,ref:kid?'JCIH19':'GEL',style:'Power BTE with custom earmold'};
+   test('Referral for cochlear implant candidacy evaluation',k,'Should','الـ loss شديد والفائدة المتوقعة من السماعة محدودة.',kid?'JCIH19':'GEL')}
+  else if(pta<=25&&!kid&&[2000,3000,4000,6000,8000].filter(f=>e.ac[f]>25).length<2)x={st:'no',h:'Not a hearing aid candidate at present',w:'Isolated high-frequency dip with normal PTA: monitor hearing and counsel on hearing protection.',har:'ما يحتاج سماعة حالياً',war:'dip في الترددات العالية بس والـ PTA طبيعي: تابع السمع وانصحه بـ hearing protection.',ref:'CO00'};
+  else if(pta<=25&&!kid)x={st:'consider',h:'Consider amplification',w:`High-frequency sensorineural loss with near-normal PTA (${pta} dB HL): consider a hearing-aid trial if the patient reports communication difficulty.`,har:'ممكن يستفيد من سماعة',war:`SNHL في الترددات العالية والـ PTA قريب من الطبيعي (${pta} dB HL): جرّب سماعة إذا يشتكي من صعوبة في التواصل.`,ref:'AAA06',style:'RIC, open dome'};
+  else{x={st:'yes',h:'Hearing aid candidate',w:`${deg(pta)} sensorineural hearing loss (PTA ${pta} dB HL)${poorW?`; word recognition is poor (${wrs}%), so benefit may be limited`:''}.`,har:'يستاهل سماعة',war:`${deg(pta)} SNHL (PTA ${pta} dB HL)${poorW?`، بس الـ WRS ضعيف (${wrs}%) فالفايدة ممكن تكون محدودة`:''}.`,ref:kid?'AAA13':'AAA06'};
+   x.style=kid?'BTE with custom earmold':pta<=40&&!(e.ac[250]>30)&&!(e.ac[500]>30)?'RIC, open dome':pta<=55?'RIC with closed dome or custom earmold':pta<=70?'RIC or BTE with custom earmold':'Power BTE with custom earmold'}
+  if(!['no','hold','pend'].includes(x.st))x.rx=kid?'DSL v5.0':'NAL-NL2';
+  if(ha==='B'||ha===k){x.aided=true;if(x.st==='no'){x.w+=' The patient wears a device on this ear: verify the indication.';x.war+=' وهو لابس سماعة في هالأذن، تأكد.'}}
+  A[k]=x}
+ const has=k=>A[k]&&['yes','consider','cond','ci'].includes(A[k].st);
+ if(A.R&&A.L){
+  for(const k of['R','L']){const o=k==='R'?'L':'R';if(A[k].st==='ci'&&A[o].st==='no'){A[k]={st:'ssd',h:'Single-sided deafness',w:`${deg(E[k].pta)} loss in this ear with normal hearing in the other ear. Options: CROS hearing aid, bone-conduction device, or cochlear implant evaluation for SSD.`,har:'Single-sided deafness',war:`${deg(E[k].pta)} loss في هالأذن والثانية طبيعية. الخيارات: CROS أو bone-conduction device أو تقييم CI للـ SSD.`,ref:'GEL'};test('Referral for SSD management (CROS / bone-conduction / CI evaluation)',k,'Should','أذن ما تستفيد من السماعة والثانية طبيعية.','GEL')}}
+  if(A.R.st==='yes'&&A.L.st==='yes')notes.push({t:'Bilateral fitting recommended: binaural hearing improves localization and speech understanding in noise.',ta:'سماعتين أفضل (bilateral fitting): يحسّن الـ localization وفهم الكلام في الإزعاج.',ref:kid?'AAA13':'AAA06'});
+  else if(has('R')!==has('L')&&(A.R.st==='no'||A.L.st==='no'))notes.push({t:`Unilateral fitting (${has('R')?'right':'left'} ear); the other ear is within normal limits.`,ta:`سماعة وحدة في الأذن ${has('R')?'اليمين':'اليسار'}، والثانية طبيعية.`,ref:'AAA06'});
+  let run=0,asym=false;for(const f of[500,1000,2000,3000,4000]){const d=Math.abs(E.R.ac[f]-E.L.ac[f]);run=ok(d)&&d>=15?run+1:0;if(run>=2)asym=true}
+  if(asym&&(has('R')||has('L')))notes.push({t:'Asymmetric hearing loss: obtain ENT clearance before fitting.',ta:'فيه asymmetry: لازم موافقة الـ ENT قبل السماعة.',ref:'GEL'});
+ }
+ if((has('R')||has('L'))&&ha&&!/Cochlear/.test(hat))notes.push({t:'Current hearing aids: verify the fitting with real-ear measurement and reprogram to the current audiogram.',ta:'السماعات الحالية: سو REM وبرمجها على النتائج الجديدة.',ref:'GEL'});
+ if(kid&&(has('R')||has('L')))notes.push({t:'Pediatric fitting: DSL v5.0 targets verified with RECD / real-ear measures, with close audiological follow-up.',ta:'للأطفال: DSL v5.0 مع RECD أو real-ear، ومتابعة قريبة.',ref:'AAA13'});
+ return{A,notes}}
+const AST={yes:['ok','✓ يستاهل'],consider:['warn','؟ ممكن'],cond:['warn','! بشرط'],hold:['warn','⏸ أجّل'],pend:['warn','… انتظر'],ci:['bad','← CI'],ssd:['bad','← SSD'],no:['neu','– ما يحتاج']};
+
+/* ---------- time & clinical sequence ---------- */
+const TM=[[/Cerumen/,0,5],[/tympanometry|^Tympanometry/i,1,2],[/Acoustic reflexes \+ reflex decay/,2,8],[/Acoustic reflexes/,2,5],[/reflex decay/,3,4],[/Eustachian/,4,3],[/DPOAE|OAE/,5,5],[/Hearing aid check/,0,5],[/Pure-tone|Re-test|Bone conduction|Re-instruct/,6,10],[/VRA|CPA|play audiometry/,6,20],[/Speech|speech|SAT/,7,10],[/high-frequency|high frequencies/,8,10],[/Baseline PTA/,6,25],[/Tinnitus/,9,10],[/Stenger/,9,5],[/Aided/,10,10],[/reprogramming/,11,15],[/REM/,11,10],[/ABR/,12,45],[/Vestibular/,13,45],[/monitoring|Repeat tympanometry in/,14,0]];
+const tinfo=n=>{for(const[r,o,m]of TM)if(r.test(n))return{o,m};return{o:9,m:5}};
+
+/* ---------- render ---------- */
+let last='';
+const LV={ok:'✓ متوافق',warn:'! انتبه',bad:'✗ ما يركب'};
+function ampHTML(r){const{A,notes}=r.AMP;if(!A.R&&!A.L&&!notes.length)return'';
+ const card=k=>{const x=A[k];if(!x)return`<div class="${k}"><b>الأذن ${ARN[k]}</b>ما فيه نتيجة لهالأذن.</div>`;const[cl,lb]=AST[x.st];
+  return`<div class="${k}"><b>الأذن ${ARN[k]} <span class="ast ${cl}">${lb}${x.aided?' · لابس سماعة':''}</span></b><span style="display:block"><b>${LT(x.har||x.h)}.</b> ${LT(x.war||x.w)}${x.style?`<br>النوع المقترح: ${LT(x.style)}`:''}${x.rx?`<br>الـ ${LT('prescription')}: ${LT(x.rx)}`:''}</span>${x.ref?`<span class="ref">${esc(REF[x.ref].split(' – ')[0])}</span>`:''}</div>`};
+ return`<h3>الـ Amplification: يستاهل سماعة؟</h3><div class="sum">${card('R')}${card('L')}</div>${notes.length?`<ul class="ck" style="margin-top:10px">${notes.map(n=>`<li class="ok">${LT(n.ta||n.t)}${n.ref?`<span class="ref">${esc(REF[n.ref].split(' – ')[0])}</span>`:''}</li>`).join('')}</ul>`:''}<p class="disc" style="margin-top:2px">النوع مقترح حسب الـ degree بس، والاختيار النهائي يعتمد على المريض (يده، القناة، رغبته).</p>`}
+function render(r){const{E,C,tests}=r,used=new Set();if(r.MP.rows.length){used.add('YAC96');used.add('HOOD60');used.add('CLIN')}(r.AMP.notes||[]).forEach(n=>used.add(n.ref));['R','L'].forEach(k=>r.AMP.A[k]?.ref&&used.add(r.AMP.A[k].ref));
+ const s=k=>{const e=E[k],ln=x=>`<span dir="ltr" style="display:block;text-align:right">${esc(x)}</span>`;return`<div class="${k}"><b>الأذن ${ARN[k]}</b>${e.oto?ln('Otoscopy: '+e.oto):''}${e.type?ln('Tymp: Type '+e.type+(ok(e.ecv)?`, ECV ${e.ecv} ml (${e.ecvS})`:'')):''}${e.oae?ln('DPOAEs: '+e.oae):''}${e.ri||e.rc?ln('Reflexes: ipsi '+ROL(e.ri)+', contra '+ROL(e.rc)+(e.rd?', decay '+e.rd:'')):''}${e.hasAud?ln(imp(e)+(e.abg.length?` ABG ≥15 dB at ${hz(e.abg)}.`:'')):'ما فيه audiogram'}</div>`};
+ C.forEach(c=>used.add(c.ref));tests.forEach(t=>used.add(t.ref));
+ $('res').innerHTML=`<div class="sum">${s('R')}${s('L')}</div>${r.SF.has?`<p class="status" style="margin:8px 0 0">Soundfield (VRA): PTA ${r.SF.pta} dB HL، ومو ear-specific.</p>`:''}
+ <h3>الـ cross-check: النتائج راكبة مع بعض؟</h3>${C.length?`<ul class="ck">${C.map(c=>`<li class="${c.lv}"><span class="lv">${LV[c.lv]}</span>${LT(c.txt)}<span class="ref">${esc(REF[c.ref].split(' – ')[0])}</span></li>`).join('')}</ul>`:`<p class="status">${['R','L'].some(k=>E[k].hasAud&&!E[k].hasBC&&E[k].type)?'ما فيه BC، فما يقدر يقارن الـ tymp بنوع الـ loss. سو BC وحلّل مرة ثانية.':'عبّ الـ tymp والـ audiogram عشان يسوي cross-check.'}</p>`}
+ ${maskHTML(r)}
+ ${ampHTML(r)}
+ <h3>اختبارات العيادة، بالترتيب</h3>${[['Must','لو وقتك ضيق: سو هذي بس'],['Should','إذا فيه وقت: أضف هذي'],['Optional','إضافي لو الوقت يسمح']].map(([p,h])=>{const L=tests.filter(t=>t.cat==='clinic'&&t.pri===p).map(t=>({...t,...tinfo(t.name)})).sort((a,b)=>a.o-b.o);if(!L.length)return'';const tot=L.reduce((a,t)=>a+t.m,0);
+ return`<div class="grp"><b>${h}</b>${tot?`<small>تقريباً ${tot} دقيقة</small>`:''}</div><ol class="tests">${L.map(t=>`<li><div class="tn">${esc(t.name)}<span class="tag">${t.ear}</span>${t.m?`<span class="tag tm">~${t.m} min</span>`:''}</div><p class="why">${LT(t.why)}</p><span class="ref">${esc(REF[t.ref].split(' – ')[0])}</span></li>`).join('')}</ol>`}).join('')||'<p class="status">ما فيه اختبارات زيادة.</p>'}
+ ${(()=>{const L=tests.filter(t=>t.cat==='ref');return L.length?`<h3>Referral / Follow-up</h3><ol class="tests">${L.map(t=>`<li><div class="tn">${esc(t.name)}<span class="tag">${t.ear}</span><span class="tag ${t.pri}">${t.pri==='Must'?'Urgent':t.pri==='Should'?'Recommended':'Consider'}</span></div><p class="why">${LT(t.why)}</p><span class="ref">${esc(REF[t.ref].split(' – ')[0])}</span></li>`).join('')}</ol>`:''})()}
+ <p class="disc" style="margin-top:4px">الأوقات تقريبية وتختلف حسب المريض والجهاز.</p>
+ <details><summary>المراجع</summary><ul>${[...used].filter(Boolean).map(k=>`<li>${esc(REF[k])}</li>`).join('')}</ul></details>`;
+ last=['R','L'].map(k=>{const e=E[k];return`${EN[k]}: ${e.oto||'-'} | Tymp ${e.type||'-'} | ${imp(e)}`}).join('\n')+'\n\nCross-check:\n'+C.map(c=>`- ${LV[c.lv]}: ${c.txt} [${REF[c.ref].split(' – ')[0]}]`).join('\n')+'\n\nNext tests:\n'+tests.map((t,i)=>`${i+1}. ${t.name} (${t.ear}, ${t.pri}) – ${t.why}`).join('\n');
+}
+
+$('f').addEventListener('submit',async e=>{e.preventDefault();
+ $('out').classList.remove('hide');$('go').disabled=true;$('status').textContent='';
+ const keys=['otoR','otoL','tymp','audiogram'].filter(k=>imgs[k]);
+ try{
+  if(keys.length&&readVer!==imgVer){
+   if(!sample)$('status').textContent='قراءة الصور تشتغل بس داخل Claude. عبّ الأرقام يدوي وحلّل.';
+   else{$('res').innerHTML='';$('status').textContent=`يقرأ ${keys.length} صور...`;$('out').scrollIntoView({behavior:'smooth',block:'start'});
+    const lim=await sample.limits?.();if(!(lim&&lim.images))throw{code:'noimg'};
+    const r=await sample(READ(keys),{images:keys.map(k=>imgs[k]),modelTier:'complex',cache:false});
+    const m=r.text.match(/\{[\s\S]*\}/);const d=JSON.parse(m?m[0]:r.text);fill(d);readVer=imgVer;
+    if(imgs.audiogram){const got=['R','L'].some(k=>F.some(f=>raw('ac'+k+f)))||F.some(f=>raw('sf'+f));
+     const cf=d.confidence||{},AR={high:'عالية',medium:'متوسطة',low:'ضعيفة',none:'ما فيه'};
+     const weak=['R','L'].filter(k=>cf[k]==='low'||cf[k]==='medium');
+     const msg=!got?'<b>ما قدرت أقرأ الصورة.</b> صوّرها مرة ثانية من فوق بإضاءة واضحة، أو عبّ الأرقام في الجدول تحت.'
+      :`<b>هذا اللي قريته من الصورة:</b> قارنه بالأصل.${['R','L'].map(k=>cf[k]&&cf[k]!=='none'?` ثقة القراءة ${k==='R'?'لليمين':'لليسار'}: ${AR[cf[k]]||esc(cf[k])}.`:'').join('')}${weak.length?' <b>راجع الأرقام في الجدول تحت قبل ما تعتمد عليها.</b>':' لو فيه نقطة غلط عدّلها في الجدول.'}`;
+     $('readPrev').innerHTML=`<div class="pv" dir="ltr"><p dir="rtl">${msg}</p>${got?audSVG():''}</div>`;
+     if(!got||weak.length)$('manual').open=true;}
+    $('status').textContent='عبّيت الخانات من الصور (الإطار المتقطع). راجعها، ولو عدّلت شي اضغط "حلّل" مرة ثانية.'+(d.unreadable?' ملاحظة: '+d.unreadable:'');}}
+ }catch(err){$('status').textContent=err?.code==='rate_limited'?'وصلت الحد المؤقت لقراءة الصور، جرّب بعد شوي أو عبّ يدوي.':'ما قدر يقرأ الصور، عبّ الأرقام يدوي.'}
+ {const r=analyze(ageY(),sel);lastR=r;render(r);genSubj();report(r)}$('go').disabled=false;$('out').scrollIntoView({behavior:'smooth',block:'start'})});
+
+/* ---------- subjective (SOAP) ---------- */
+const CCP={"Hearing difficulty":"decreased hearing","Sudden hearing loss":"sudden hearing loss","Tinnitus – unilateral":"unilateral tinnitus","Tinnitus – bilateral":"bilateral tinnitus","Vertigo / dizziness":"dizziness/vertigo","Aural fullness":"aural fullness","Otalgia":"otalgia","Otorrhea":"otorrhea","Noise exposure":"Hx of noise exposure","Ototoxic meds":"Hx of ototoxic medication","Hearing aid candidacy":"referral for HA evaluation","Problem with current hearing aid / CI":"problems with current HA/CI","Failed newborn hearing screening":"referral after failed newborn hearing screening","Speech / language delay":"speech/language delay","Parental concern about hearing":"parental concern about hearing","Recurrent ear infections":"Hx of recurrent otitis media","Risk factors (NICU, family history, CMV...)":"risk factors for hearing loss"};
+const ageStr=()=>{const v=raw('age');if(!v)return'';return $('unit').value==='m'?`${v}-month-old`:`${v} y/o`};
+const devStr=()=>{const h=$('ha').value;if(!h)return'';const t=$('hat').value||'hearing device';return`Pt currently uses ${h==='B'?'bilateral':h==='R'?'a right':'a left'} ${t}${h==='B'&&!/s$/.test(t)?'s':''}.`};
+function subjTemplate(){const sx=lc(raw('sex')),a=ageStr(),cl=[...sel].map(c=>CCP[c]||c);
+ let t=`______ is a${/^8|^11|^18/.test(raw('age'))?'n':''} ${a||'[age]'} ${sx||'patient'}`;
+ const comp=cl.filter(x=>!/^Hx|^referral|^risk/.test(x)),hx=cl.filter(x=>/^Hx|^risk/.test(x)),ref=cl.filter(x=>/^referral/.test(x));
+ t+=comp.length?` who presented with c/o ${comp.join(', ')}.`:ref.length?` seen for ${ref.join(', ').replace('referral','referral')}.`:' seen for audiological evaluation.';
+ if(comp.length&&ref.length)t+=` Seen on ${ref.join(', ')}.`;
+ if(hx.length)t+=` ${hx.map(x=>x.replace(/^Hx of/,'Positive Hx of')).join('; ')}.`;
+ const dv=devStr();if(dv)t+=' '+dv;
+ const d=raw('cc');if(d)t+=/[\u0600-\u06FF]/.test(d)?` [Details to translate: ${d}]`:` ${d}${/[.!?]$/.test(d)?'':'.'}`;
+ return t}
+let subjKey='',lastR=null;
+async function genSubj(){const key=JSON.stringify([raw('age'),$('unit').value,raw('sex'),[...sel],$('ha').value,$('hat').value,raw('cc')]);
+ if(key===subjKey&&$('subj').value)return;subjKey=key;$('subj').value=subjTemplate();
+ if(!sample||!raw('cc')){$('subjSt').textContent='';return}
+ $('subjSt').textContent='يترجم التفاصيل...';
+ try{const r=await sample(`You are an experienced audiologist writing the Subjective section of a SOAP note in concise clinical English, using standard abbreviations (Pt, y/o, M/F, c/o, Hx, h/o, AU, AD, AS, HA, CI, ENT, OME, NIHL, bilat, approx., yrs, mos). Start exactly with "______ is a" followed by the age and sex (keep the blank line for the patient's name). Use ONLY the facts below. Translate any Arabic (Saudi dialect) accurately. Do not add any symptom, duration, laterality, cause or diagnosis that is not stated. 2–5 sentences. Plain text only, no heading, no quotes.
+
+Age: ${ageStr()||'not given'}
+Sex: ${raw('sex')||'not given'}
+Complaints selected: ${[...sel].join('; ')||'none'}
+Current device: ${devStr()||'none'}
+Clinician's notes (may be Arabic): ${raw('cc')}`,{modelTier:'default',cache:true});
+  const t=(r.text||'').trim().replace(/^["“]|["”]$/g,'');if(t&&subjKey===key){$('subj').value=t;$('subjSt').textContent='تمت الترجمة. راجعها قبل الطباعة.';if(lastR)report(lastR)}}
+ catch(e){$('subjSt').textContent='ما قدر يترجم التفاصيل، عدّل النص بنفسك.'}}
+
+/* ---------- report ---------- */
+const raw=id=>($(id)?.value||'').trim();
+const isNR=id=>/^nr$/i.test(raw(id));
+const TYI={A:'normal middle-ear pressure and compliance',As:'reduced compliance (stiffness)',Ad:'increased compliance (hypermobile)',C:'negative middle-ear pressure'};
+const tyTxt=e=>!e.type?'Not tested':`Type ${e.type}${ok(e.ecv)?` (ECV ${e.ecv} ml, ${e.ecvS})`:''}: `+(e.type==='B'?(e.ecvS==='high'?'flat tracing with large ECV (perforation / patent tube)':e.ecvS==='low'?'flat tracing with small ECV (probe occlusion)':'flat tracing, consistent with middle-ear effusion'):TYI[e.type]);
+const lc=x=>x.toLowerCase();const hz=fs=>{const k=fs.map(f=>f>=1000?f/1000:f);return fs.every(f=>f>=1000)?k.join(', ')+' kHz':fs.map(f=>f>=1000?f/1000+' kHz':f+' Hz').join(', ')};
+const imp=e=>{if(!e.hasAud)return'Pure-tone audiometry not completed.';const c=e.cat;
+ if(c==='Normal')return`Hearing within normal limits (PTA ${e.pta} dB HL).`;
+ if(c==='Normal AC + ABG')return`Air-conduction thresholds within normal limits, with an air-bone gap (PTA ${e.pta} dB HL).`;
+ const av=fs=>{const v=fs.map(f=>e.ac[f]).filter(ok);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null};
+ const lo=av([250,500,1000])??e.pta,hi=av([2000,4000,8000])??e.pta,dl=deg(lo),dh=deg(hi);
+ const ty={Sensorineural:'sensorineural ',Conductive:'conductive ',Mixed:'mixed '}[c]||'';let t;
+ const nf=[3000,4000,6000].filter(f=>ok(e.ac[f])&&ok(e.ac[2000])&&ok(e.ac[8000])&&e.ac[f]-e.ac[2000]>=10&&e.ac[f]-e.ac[8000]>=10).sort((a,b)=>e.ac[b]-e.ac[a])[0];
+ if(nf&&dl==='Normal')t=`Hearing within normal limits except a ${lc(deg(e.ac[nf]))} ${ty}notch at ${hz([nf])}, with recovery at 8 kHz`;
+ else if(dl===dh&&dl==='Normal'){const bad=F.filter(f=>e.ac[f]>15),mx=Math.max(...bad.map(f=>e.ac[f]));t=`Hearing within normal limits except a ${lc(deg(mx))} ${ty}hearing loss at ${hz(bad)}`}
+ else if(dl===dh)t=`${dl} ${ty}hearing loss`;
+ else if(dl==='Normal')t=`Hearing within normal limits in the low frequencies, sloping to a ${lc(dh)} ${ty}hearing loss in the high frequencies`;
+ else if(dh==='Normal')t=`${dl} ${ty}hearing loss in the low frequencies, rising to normal hearing in the high frequencies`;
+ else t=`${dl} ${hi>lo?'sloping':'rising'} to ${lc(dh)} ${ty}hearing loss`;
+ if(c==='Loss (no BC)')t+=', type undetermined (BC not tested)';
+ return`${t} (PTA ${e.pta} dB HL).`};
+function audSVG(){const W=560,H=360,L=46,T=26,R=16,B=26,w=W-L-R,h=H-T-B;
+ const X=f=>L+w*Math.log2(f/250)/5,Y=v=>T+h*(Math.min(v,120)+10)/130;let g='';
+ for(let v=-10;v<=120;v+=10)g+=`<line x1="${L}" x2="${L+w}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===20?'#9aa3b0':'#e1e4e9'}" stroke-width="${v===20?1:.8}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="10" fill="#555">${v}</text>`;
+ for(const f of F)g+=`<line y1="${T}" y2="${T+h}" x1="${X(f)}" x2="${X(f)}" stroke="#e1e4e9" stroke-dasharray="${[3000,6000].includes(f)?'3 3':''}"/><text x="${X(f)}" y="${T-8}" text-anchor="middle" font-size="10" fill="#555">${fl(f)}</text>`;
+ g+=`<text x="12" y="${T+h/2}" font-size="10" fill="#555" transform="rotate(-90 12 ${T+h/2})" text-anchor="middle">dB HL</text><text x="${L+w/2}" y="${H-6}" font-size="10" fill="#555" text-anchor="middle">Frequency (Hz)</text>`;
+ const sym=(k,t,f,v,m)=>{const x=X(f)+(t==='bc'?(k==='R'?-11:11):0),y=Y(v),c=k==='R'?'#d62828':'#1d4ed8';let s='';
+  if(t==='ac'){if(k==='R')s=m?`<path d="M${x} ${y-6}L${x+6} ${y+5}L${x-6} ${y+5}Z" fill="none" stroke="${c}" stroke-width="1.6"/>`:`<circle cx="${x}" cy="${y}" r="5.5" fill="none" stroke="${c}" stroke-width="1.6"/>`;
+   else s=m?`<rect x="${x-5}" y="${y-5}" width="10" height="10" fill="none" stroke="${c}" stroke-width="1.6"/>`:`<path d="M${x-5} ${y-5}L${x+5} ${y+5}M${x+5} ${y-5}L${x-5} ${y+5}" stroke="${c}" stroke-width="1.8"/>`}
+  else{const d=k==='R'?1:-1;s=m?`<path d="M${x+3*d} ${y-6}H${x-3*d}V${y+6}H${x+3*d}" fill="none" stroke="${c}" stroke-width="1.6"/>`:`<path d="M${x+4*d} ${y-6}L${x-4*d} ${y}L${x+4*d} ${y+6}" fill="none" stroke="${c}" stroke-width="1.6"/>`}
+  return s};
+ for(const k of['R','L']){const c=k==='R'?'#d62828':'#1d4ed8',m=$('mac'+k).checked;const sfm=$('meth').value==='vra_sf';const pts=sfm?[]:F.filter(f=>ok(N('ac'+k+f))&&!isNR('ac'+k+f));
+  if(pts.length>1)g+=`<polyline points="${pts.map(f=>X(f)+','+Y(N('ac'+k+f))).join(' ')}" fill="none" stroke="${c}" stroke-width="1.3" ${k==='L'?'stroke-dasharray="5 3"':''}/>`;
+  for(const f of F){const v=sfm?NaN:N('ac'+k+f);if(ok(v)){g+=sym(k,'ac',f,v,m);if(isNR('ac'+k+f))g+=`<path d="M${X(f)} ${Y(120)+6}l${k==='R'?-7:7} 9" stroke="${c}" stroke-width="1.5"/>`}}
+  for(const f of BCF){const id=bcId(k,f),mb=bcM(k,f),v=N(id);if(ok(v)){const nr=isNR(id);g+=sym(k,'bc',f,nr?(BCLIM[f]||70):v,mb);if(nr){const x=X(f)+(k==='R'?-11:11);g+=`<path d="M${x} ${Y(BCLIM[f]||70)+7}l${k==='R'?-6:6} 9" stroke="${c}" stroke-width="1.5"/>`}}}}
+ if($('meth').value==='vra_sf'){const pts=F.filter(f=>ok(N('sf'+f)));if(pts.length>1)g+=`<polyline points="${pts.map(f=>X(f)+','+Y(N('sf'+f))).join(' ')}" fill="none" stroke="#111" stroke-width="1.2"/>`;for(const f of pts)g+=`<text x="${X(f)}" y="${Y(N('sf'+f))+5}" text-anchor="middle" font-size="15" font-weight="700" fill="#111">S</text>`}
+ return`<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block;margin:0 auto">${g}</svg>`}
+const ampLine=x=>x?`${x.h}. ${x.w}${x.style?` Typical style: ${x.style}.`:''}${x.rx?` Prescription: ${x.rx}.`:''}`:'No ear-specific thresholds.';
+const ampRep=r=>{const{A,notes}=r.AMP;if(!A.R&&!A.L&&!notes.length)return'';return`<p style="margin:6px 0 2px"><b>Amplification:</b></p><ul><li><b>Right:</b> ${esc(ampLine(A.R))}</li><li><b>Left:</b> ${esc(ampLine(A.L))}</li>${notes.map(n=>`<li>${esc(n.t)}</li>`).join('')}</ul>`};
+function report(r){const{E,C,tests}=r,d=new Date().toLocaleDateString('en-GB'),age=raw('age')?raw('age')+' '+($('unit').value==='m'?'months':'years'):'',sex=raw('sex'),B='<span class="blank"></span>';
+ const cell=id=>{const v=raw(id);return v?esc(v.toUpperCase()==='NR'?'NR':v):''};
+ const brow=(n,id,cl)=>`<tr><td class="${cl}">${n}</td>${F.map(f=>BCF.includes(f)?`<td>${cell(id(f))}</td>`:'<td></td>').join('')}</tr>`;
+ const row=(k,t,n)=>`<tr><td class="${k==='R'?'rC':'lC'}">${n}</td>${F.map(f=>t==='bc'&&!BCF.includes(f)?'<td></td>':`<td>${cell(t+k+f)}</td>`).join('')}</tr>`;
+ const notes=C.filter(c=>c.en&&c.lv!=='ok');
+ const html=`<h1>Audiological Evaluation Report</h1><p class="sub">Clinic: ${B}</p>
+ <table class="info"><tr><td>Patient name: ${B}</td><td>File No.: ${B}</td></tr><tr><td>Date of birth: ${B}</td><td>Age / Sex: ${esc(age||'—')} / ${esc(sex||'—')}</td></tr><tr><td>Date of test: ${d}</td><td>Referred by: ${B}</td></tr></table>
+ <h4>S · Subjective</h4><p style="margin:0">${esc($('subj').value||subjTemplate())}</p>
+ <h4>O · Objective</h4><h5>Otoscopy</h5><table><tr><th style="width:18%">Right</th><td>${esc(E.R.oto||'Not recorded')}</td></tr><tr><th>Left</th><td>${esc(E.L.oto||'Not recorded')}</td></tr></table>
+ <h5>Tympanometry</h5><table><tr><th style="width:18%">Ear</th><th>Type</th><th>ECV (ml)</th><th>Peak (daPa)</th><th>Compliance (ml)</th></tr>${['R','L'].map(k=>`<tr><td class="${k==='R'?'rC':'lC'}">${EN[k]}</td><td>${esc(E[k].type||'—')}</td><td>${ok(E[k].ecv)?E[k].ecv:'—'}</td><td>${ok(E[k].peak)?E[k].peak:'—'}</td><td>${ok(E[k].comp)?E[k].comp:'—'}</td></tr>`).join('')}</table>
+ <p style="margin:4px 0 0"><b>Right:</b> ${esc(tyTxt(E.R))}<br><b>Left:</b> ${esc(tyTxt(E.L))}</p>
+ ${E.R.oae||E.L.oae?`<h5>Otoacoustic emissions (DPOAEs)</h5><table><tr><th style="width:18%">Right</th><td>${esc(E.R.oae||'Not tested')}</td></tr><tr><th>Left</th><td>${esc(E.L.oae||'Not tested')}</td></tr></table>`:''}${['R','L'].some(k=>E[k].ri||E[k].rc||E[k].rd)?`<h5>Acoustic reflexes</h5><table><tr><th style="width:18%">Ear</th><th>Ipsilateral</th><th>Contralateral (stim.)</th><th>Decay</th></tr>${['R','L'].map(k=>`<tr><td class="${k==='R'?'rC':'lC'}">${EN[k]}</td><td>${esc(ROL(E[k].ri))}</td><td>${esc(ROL(E[k].rc))}</td><td>${esc(E[k].rd||'Not tested')}</td></tr>`).join('')}</table>`:''}
+ <div class="avoid"><h5>Pure-tone audiometry</h5><p style="margin:0 0 6px"><b>Method:</b> ${esc($('meth').selectedOptions[0].text)}</p>${E.R.hasAud||E.L.hasAud||r.SF.has||E.R.hasBC||E.L.hasBC?audSVG()+`<table class="num" style="margin-top:8px"><tr><th>dB HL</th>${F.map(f=>`<th>${fl(f)}</th>`).join('')}</tr>${r.meth==='vra_sf'?`<tr><td><b>SF</b></td>${F.map(f=>`<td>${esc(raw('sf'+f))}</td>`).join('')}</tr>`:row('R','ac','R AC')}${r.meth==='vra_sf'?'':row('L','ac','L AC')}${brow('BC',f=>'bcU'+f,'')}${BCF.some(f=>raw('mbR'+f))?brow('R BC masked',f=>'mbR'+f,'rC'):''}${BCF.some(f=>raw('mbL'+f))?brow('L BC masked',f=>'mbL'+f,'lC'):''}</table><p style="margin:4px 0 0;font-size:11.5px;color:#555">${r.meth==='vra_sf'?'S = soundfield. ':''}AC transducer: ${$('tr').value==='ins'?'insert earphones':'headphones'}. Masking: R AC ${$('macR').checked?'yes':'no'}, L AC ${$('macL').checked?'yes':'no'}, masked BC as shown. PTA = average of 500, 1000, 2000 Hz. Degree per Clark (1981).</p>`:'<p>Not completed.</p>'}</div>
+ <h5>Speech audiometry</h5><table><tr><th style="width:18%">Ear</th><th>SRT (dB HL)</th><th>WRS (%)</th></tr>${['R','L'].map(k=>`<tr><td class="${k==='R'?'rC':'lC'}">${EN[k]}</td><td>${esc(raw('srt'+k)||'—')}</td><td>${esc(raw('wrs'+k)||'—')}</td></tr>`).join('')}</table>
+ <div class="avoid"><h4>A · Assessment</h4><p style="margin:0">${r.SF.has?`<b>Soundfield (VRA):</b> ${r.SF.loss?'elevated':'normal'} responses, PTA ${r.SF.pta} dB HL (better ear; not ear-specific; pediatric normal ≤15 dB HL).<br>`:''}<b>Right ear:</b> ${esc(r.SF.has&&!E.R.hasAud?'Ear-specific thresholds not obtained.':imp(E.R))}<br><b>Left ear:</b> ${esc(r.SF.has&&!E.L.hasAud?'Ear-specific thresholds not obtained.':imp(E.L))}</p>
+ ${notes.length?`<p style="margin:8px 0 2px"><b>Clinical notes (cross-check):</b></p><ul>${notes.map(n=>`<li>${esc(n.en)}</li>`).join('')}</ul>`:''}</div>
+ <div class="avoid"><h4>P · Plan</h4>${ampRep(r)}${[['clinic','Audiological testing'],['ref','Referral / follow-up']].map(([c,h])=>{const L=tests.filter(t=>t.cat===c).sort((a,b)=>c==='clinic'?({Must:0,Should:1,Optional:2}[a.pri]-{Must:0,Should:1,Optional:2}[b.pri])||(tinfo(a.name).o-tinfo(b.name).o):0);return L.length?`<p style="margin:6px 0 2px"><b>${h}:</b></p><ol>${L.map(t=>`<li>${esc(t.name)} — ${t.ear}${t.pri==='Must'?' (priority)':''}</li>`).join('')}</ol>`:''}).join('')||'<p>—</p>'}
+ <div class="sig"><div>Prepared by: ${B}<br>Audiology Intern</div><div>Supervising audiologist: ${B}</div></div>
+ <p class="foot">Prepared with a decision-support tool based on published guidelines. Findings and recommendations must be reviewed and signed by the supervising audiologist.</p></div>`;
+ $('paper').innerHTML=html;$('repCard').classList.remove('hide');fit();
+ repText=`AUDIOLOGICAL EVALUATION REPORT\nPatient name: ________  File No.: ________  DOB: ________\nAge/Sex: ${age||'-'}/${sex||'-'}  Date: ${d}\n\nS - SUBJECTIVE:\n${$('subj').value||subjTemplate()}\n\nO - OBJECTIVE\nOTOSCOPY: R: ${E.R.oto||'-'} | L: ${E.L.oto||'-'}\n\nTYMPANOMETRY:\nR: ${tyTxt(E.R)}\nL: ${tyTxt(E.L)}\n${E.R.oae||E.L.oae?`DPOAEs: R ${E.R.oae||'not tested'} | L ${E.L.oae||'not tested'}\n`:''}${['R','L'].some(k=>E[k].ri||E[k].rc)?`REFLEXES: `+['R','L'].map(k=>`${k} ipsi ${ROL(E[k].ri)}, contra ${ROL(E[k].rc)}${E[k].rd?', decay '+E[k].rd:''}`).join(' | ')+'\n':''}\nAUDIOMETRY (${$('meth').selectedOptions[0].text}):\n${r.meth==='vra_sf'?'SF: '+F.map(f=>`${fl(f)} ${raw('sf'+f)||'-'}`).join(', ')+'\n':''}${['R','L'].map(k=>`${k} AC: `+F.map(f=>`${fl(f)} ${raw('ac'+k+f)||'-'}`).join(', ')+(BCF.some(f=>raw('mb'+k+f))?`\n${k} BC masked: `+BCF.map(f=>`${fl(f)} ${raw('mb'+k+f)||'-'}`).join(', '):'')).join('\n')}\nBC: ${BCF.map(f=>`${fl(f)} ${raw('bcU'+f)||'-'}`).join(', ')}\nSRT/WRS: R ${raw('srtR')||'-'}/${raw('wrsR')||'-'}%  L ${raw('srtL')||'-'}/${raw('wrsL')||'-'}%\n\nA - ASSESSMENT:\nRight: ${imp(E.R)}\nLeft: ${imp(E.L)}${notes.length?'\n'+notes.map(n=>'- '+n.en).join('\n'):''}\n\nP - PLAN\nAmplification:\nRight: ${ampLine(r.AMP.A.R)}\nLeft: ${ampLine(r.AMP.A.L)}${r.AMP.notes.length?'\n'+r.AMP.notes.map(n=>'- '+n.t).join('\n'):''}\n\nAudiological testing:\n${tests.filter(t=>t.cat==='clinic').map((t,i)=>`${i+1}. ${t.name} - ${t.ear}`).join('\n')}\n\nReferral / follow-up:\n${tests.filter(t=>t.cat==='ref').map((t,i)=>`${i+1}. ${t.name} - ${t.ear}`).join('\n')||'-'}\n\nPrepared by: ________ (Audiology Intern)   Supervisor: ________`;
+}
+const fit=()=>{const w=$('pw').clientWidth-20,sc=Math.min(1,w/760);$('scaler').style.transform=`scale(${sc})`;$('pw').style.height=($('paper').offsetHeight*sc+20)+'px'};const fro=new ResizeObserver(()=>{if(!$('repCard').classList.contains('hide'))fit()});fro.observe($('pw'));
+let repText='',dl=null;window.claude?.use?.('downloads').then(x=>{dl=x}).catch(()=>{});
+const loadLib=()=>window.html2pdf?Promise.resolve():new Promise((ok_,no)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';s.onload=ok_;s.onerror=no;document.head.append(s)});
+$('pdf').addEventListener('click',async()=>{const st=$('repStatus');
+ $('pdf').disabled=true;st.textContent='يجهّز الـ PDF...';
+ try{await loadLib();const blob=await html2pdf().set({margin:[8,8,10,8],image:{type:'jpeg',quality:.95},html2canvas:{scale:2,backgroundColor:'#ffffff'},jsPDF:{unit:'mm',format:'a4'},pagebreak:{mode:['css'],avoid:'.avoid'}}).from($('paper')).outputPdf('blob');
+  const fn=`audiology-report-${new Date().toISOString().slice(0,10)}.pdf`;
+  if(dl)await dl.save({filename:fn,data:blob});else{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=fn;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)}
+  st.textContent='تم.'}
+ catch(e){st.textContent='ما تم التحميل'+(e?.message?': '+e.message:'.')}finally{$('pdf').disabled=false}});
+$('subj').addEventListener('input',()=>{if(lastR)report(lastR)});
+$('copyRep').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(repText);$('copyRep').textContent='Copied';setTimeout(()=>$('copyRep').textContent='Copy text',1500)}catch(_){}});
+
+drawChips();syncMeth();syncAdv();
+$('maskCheck').addEventListener('click',()=>{const r=analyze(ageY(),sel),h=maskHTML(r),bl=r.C.filter(c=>/output limit/.test(c.txt));
+ $('maskOut').innerHTML=(h||'<p class="status">No masking needed with the current results.</p>')+(bl.length?`<ul class="ck">${bl.map(c=>`<li class="warn">${esc(c.txt)}</li>`).join('')}</ul>`:'')});
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(last);$('copy').textContent='Copied';setTimeout(()=>$('copy').textContent='Copy',1500)}catch(_){}});
+$('reset').addEventListener('click',()=>{$('f').reset();$('readPrev').innerHTML='';$('subj').value='';subjKey='';$('maskOut').innerHTML='';$('maskBox').open=false;lastR=null;$('subjSt').textContent='';$('manual').open=false;sel.clear();methTouched=false;drawChips();syncMeth();syncTy();syncAdv();$('adv').open=false;document.querySelectorAll('.chip').forEach(b=>b.setAttribute('aria-pressed','false'));document.querySelectorAll('.fromimg').forEach(x=>x.classList.remove('fromimg'));document.querySelectorAll('.slot').forEach(clearSlot);readVer=-1;$('out').classList.add('hide');$('repCard').classList.add('hide');window.scrollTo({top:0})});
+}
+</script>
+</body>
+</html>
