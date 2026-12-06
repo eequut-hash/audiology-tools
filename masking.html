@@ -78,12 +78,25 @@ ol.log{margin:8px 0 0;padding-right:22px;font-size:15px;color:var(--mute)}
 .ln{display:block}.stp{direction:ltr;text-align:right;font:700 17px "IBM Plex Sans",sans-serif;letter-spacing:.3px;margin:2px 0}.big{display:block;font:700 26px "IBM Plex Sans",sans-serif;margin-top:4px}
 .foot{text-align:center;color:var(--mute);font-size:14px;margin-top:22px}
 @media(prefers-reduced-motion:no-preference){.pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.4}}}
+.drop{display:grid;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:16px;cursor:pointer;min-height:110px;position:relative;background:var(--sheet)}
+.drop input{position:absolute;inset:0;opacity:0;cursor:pointer}.drop img{max-width:100%;max-height:220px;border-radius:8px}
+.grid input.fromimg{border-style:dashed;border-color:var(--ok);border-width:2px}
+.pick{flex:1;display:grid;place-items:center;min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--sheet);cursor:pointer;font-weight:500;position:relative}.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}#dropT img{max-width:100%;max-height:220px;border-radius:8px;display:block;margin:0 auto}
+#rdSt{font-size:14.5px;margin:8px 0 0}#rdSt b{font-weight:700}
 </style>
 </head>
 <body>
 <div class="wrap">
 <h1><bdi>Masking</bdi> بسهولة</h1>
 <p class="sub">عبّ النتائج، ويقول لك وين تحط الـ <bdi>noise</bdi>، ومن كم تبدأ، ومتى توقف.</p>
+
+<section class="card">
+<h2>صوّر الـ <bdi>audiogram</bdi></h2>
+<div class="acts" style="margin-top:0"><label class="pick"><input type="file" id="picCam" accept="image/*" capture="environment">📷 صوّر</label><label class="pick"><input type="file" id="picUp" accept="image/*">🖼️ ارفع صورة</label></div>
+<div id="dropT" class="hint" style="margin-top:8px">يقرأ <bdi>AC</bdi> و<bdi>BC</bdi> عند <bdi>500 · 1k · 2k · 4k</bdi> بس.</div>
+<div class="acts" style="margin-top:10px"><button class="primary" id="rd" type="button" disabled>اقرأ الصورة</button></div>
+<p id="rdSt" class="hint" aria-live="polite"></p>
+</section>
 
 <section class="card">
 <h2>١. النتائج بدون <bdi>masking</bdi></h2>
@@ -121,7 +134,7 @@ ol.log{margin:8px 0 0;padding-right:22px;font-size:15px;color:var(--mute)}
 <p class="hint">المراجع: <bdi>ASHA (2005), Hood (1960), Yacullo (1996)</bdi>، وبروتوكول العيادة.</p>
 </div></details>
 </section>
-<p class="foot"><bdi>Prepared by Emad Al-Harbi &amp; Khalid Al-Qahtani · Audiology Interns</bdi></p>
+<p class="foot" dir="ltr" style="text-align:center">Prepared by Emad Al-Harbi &amp; Khalid Al-Qahtani · Audiology Interns</p>
 </div>
 
 <script>
@@ -141,6 +154,33 @@ const setSeg=(id,v)=>$(id).querySelectorAll('button').forEach(x=>x.setAttribute(
 const val=id=>{const v=($(id)?.value||'').trim();if(!v)return null;if(/^nr$/i.test(v))return'NR';const n=parseFloat(v);return Number.isFinite(n)?n:null};
 const num=x=>typeof x==='number';
 
+
+let sample=null,picB=null;window.claude?.use?.('sample').then(x=>{sample=x}).catch(()=>{});
+const shrink=async f=>{try{const bm=await createImageBitmap(f);const sc=Math.min(1,1600/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*sc);cv.height=Math.round(bm.height*sc);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(r,'image/jpeg',.88))}catch(_){return f}};
+const onPic=async e=>{const f=e.target.files[0];if(!f)return;picB=await shrink(f);$('dropT').innerHTML=`<img alt="الـ audiogram" src="${URL.createObjectURL(picB)}"><small class="hint" style="display:block;text-align:center">تبي تغيّرها؟ صوّر أو ارفع وحدة ثانية.</small>`;$('rd').disabled=false;$('rdSt').textContent='';e.target.value=''};$('picCam').addEventListener('change',onPic);$('picUp').addEventListener('change',onPic);
+const RDP=`You are an experienced clinical audiologist transcribing an audiogram photo. ONLY transcribe what you see.
+Read thresholds in dB HL at EXACTLY these frequencies: 500, 1000, 2000, 4000 Hz. Ignore every other frequency (250, 750, 1500, 3000, 6000, 8000).
+Symbols: Right AC = O (red), Left AC = X (blue), unmasked BC = < (right) or > (left), masked AC = triangle (R) / square (L), masked BC = [ (R) / ] (L). An arrow attached to a symbol means no response at the limit -> write "NR".
+For AC use the unmasked symbol if present; if only a masked symbol exists at that frequency, use it.
+For BC: return ONE value per frequency = the BEST (lowest dB HL) BC threshold shown at that frequency from either ear (unmasked < or > preferred; if only masked [ ] exist, use the lowest of them). If no BC is plotted at a frequency, use null.
+If a table of numbers is printed, prefer the table. Use null for anything not present or unreadable. Never guess.
+Return ONLY JSON, no prose:
+{"acR":{"500":n,"1000":n,"2000":n,"4000":n},"acL":{...},"bc":{...},"transducer":"headphones"|"inserts"|null,"confidence":"high"|"medium"|"low","note":"short English note or empty"}`;
+$('rd').addEventListener('click',async()=>{if(!picB)return;const st=$('rdSt');
+ if(!sample){st.innerHTML='قراءة الصور تشتغل داخل <bdi>Claude</bdi> بس. هنا عبّ الأرقام يدوي.';return}
+ $('rd').disabled=true;st.textContent='يقرأ الصورة...';
+ try{const lim=await sample.limits?.();if(lim&&!lim.images)throw{code:'noimg'};
+  const r=await sample(RDP,{images:[picB],modelTier:'complex',cache:false});const m=r.text.match(/\{[\s\S]*\}/);const d=JSON.parse(m?m[0]:r.text);
+  let n=0;document.querySelectorAll('.grid input').forEach(i=>i.classList.remove('fromimg'));
+  const put=(row,obj)=>FQ.forEach(f=>{const v=obj?.[f]??obj?.[String(f)];const el=$(row+f);if(v===null||v===undefined||v==='')return;el.value=/^nr$/i.test(String(v))?'NR':String(v);el.classList.add('fromimg');n++});
+  put('acR',d.acR);put('acL',d.acL);put('bcB',d.bc);
+  if(d.transducer==='inserts')setSeg('tr','70');else if(d.transducer==='headphones')setSeg('tr','40');
+  const CF={high:'عالية',medium:'متوسطة',low:'ضعيفة'};
+  st.innerHTML=n?`<b>عبّيت ${n} خانة من الصورة</b> (الإطار المتقطع). ثقة القراءة: ${CF[d.confidence]||'—'}. قارنها بالأصل، وعدّل أي رقم غلط، وحدد الـ <bdi>tymp</bdi>، بعدين اضغط "وين أسوي <bdi>masking</bdi>؟".`:'<b>ما قدرت أقرأ الصورة.</b> صوّرها من فوق بإضاءة واضحة، أو عبّ يدوي.';
+  if(n)$('inG').scrollIntoView({behavior:'smooth',block:'center'});
+ }catch(err){st.textContent=err?.code==='rate_limited'?'وصلت الحد المؤقت، جرّب بعد شوي أو عبّ يدوي.':'ما قدرت أقرأ الصورة، عبّ الأرقام يدوي.'}
+ $('rd').disabled=false});
+document.addEventListener('input',e=>{if(e.target.classList?.contains('fromimg'))e.target.classList.remove('fromimg')});
 function compute(){const IA=+trv(),items=[],miss=new Set();
  for(const k of['R','L']){const nk=other(k);
   for(const t of['BC','AC'])for(const f of FQ){
