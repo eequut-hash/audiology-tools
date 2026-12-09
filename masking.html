@@ -155,6 +155,7 @@ const val=id=>{const v=($(id)?.value||'').trim();if(!v)return null;if(/^nr$/i.te
 const num=x=>typeof x==='number';
 
 
+const READER='https://audiology-reader.eequut.workers.dev/';/* Cloudflare Worker URL */
 let sample=null,picB=null;window.claude?.use?.('sample').then(x=>{sample=x}).catch(()=>{});
 const shrink=async f=>{try{const bm=await createImageBitmap(f);const sc=Math.min(1,1600/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*sc);cv.height=Math.round(bm.height*sc);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(r,'image/jpeg',.88))}catch(_){return f}};
 const onPic=async e=>{const f=e.target.files[0];if(!f)return;picB=await shrink(f);$('dropT').innerHTML=`<img alt="الـ audiogram" src="${URL.createObjectURL(picB)}"><small class="hint" style="display:block;text-align:center">تبي تغيّرها؟ صوّر أو ارفع وحدة ثانية.</small>`;$('rd').disabled=false;$('rdSt').textContent='';e.target.value=''};$('picCam').addEventListener('change',onPic);$('picUp').addEventListener('change',onPic);
@@ -167,10 +168,13 @@ If a table of numbers is printed, prefer the table. Use null for anything not pr
 Return ONLY JSON, no prose:
 {"acR":{"500":n,"1000":n,"2000":n,"4000":n},"acL":{...},"bc":{...},"transducer":"headphones"|"inserts"|null,"confidence":"high"|"medium"|"low","note":"short English note or empty"}`;
 $('rd').addEventListener('click',async()=>{if(!picB)return;const st=$('rdSt');
- if(!sample){st.innerHTML='قراءة الصور تشتغل داخل <bdi>Claude</bdi> بس. هنا عبّ الأرقام يدوي.';return}
+ if(!sample&&!READER){st.innerHTML='قراءة الصور مو مفعّلة في هالنسخة. عبّ الأرقام يدوي.';return}
  $('rd').disabled=true;st.textContent='يقرأ الصورة...';
- try{const lim=await sample.limits?.();if(lim&&!lim.images)throw{code:'noimg'};
-  const r=await sample(RDP,{images:[picB],modelTier:'complex',cache:false});const m=r.text.match(/\{[\s\S]*\}/);const d=JSON.parse(m?m[0]:r.text);
+ try{const lim=sample?await sample.limits?.():null;if(lim&&!lim.images)throw{code:'noimg'};
+  let r;if(sample)r=await sample(RDP,{images:[picB],modelTier:'complex',cache:false});
+  else{const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(picB)});
+   const q=await fetch(READER,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:b64,mime:picB.type||'image/jpeg'})});const j=await q.json();
+   if(!q.ok)throw{code:j.error==='rate_limited'?'rate_limited':'srv'};r={text:j.text}}const m=r.text.match(/\{[\s\S]*\}/);const d=JSON.parse(m?m[0]:r.text);
   let n=0;document.querySelectorAll('.grid input').forEach(i=>i.classList.remove('fromimg'));
   const put=(row,obj)=>FQ.forEach(f=>{const v=obj?.[f]??obj?.[String(f)];const el=$(row+f);if(v===null||v===undefined||v==='')return;el.value=/^nr$/i.test(String(v))?'NR':String(v);el.classList.add('fromimg');n++});
   put('acR',d.acR);put('acL',d.acL);put('bcB',d.bc);
