@@ -80,6 +80,8 @@ ol.log{margin:8px 0 0;padding-right:22px;font-size:15px;color:var(--mute)}
 @media(prefers-reduced-motion:no-preference){.pop{animation:pop .25s ease-out}@keyframes pop{from{transform:scale(.96);opacity:.4}}}
 .drop{display:grid;place-items:center;text-align:center;border:2px dashed var(--line);border-radius:12px;padding:16px;cursor:pointer;min-height:110px;position:relative;background:var(--sheet)}
 .drop input{position:absolute;inset:0;opacity:0;cursor:pointer}.drop img{max-width:100%;max-height:220px;border-radius:8px}
+.grid input.frommask{border-style:dashed;border-color:#dd6b20;border-width:2px}
+.msg.m-in{margin-top:10px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:rgba(43,108,176,.07)}.msg.m-in ul{margin:6px 0;padding-inline-start:18px}.msg.m-ok{margin-top:10px}
 .grid input.fromimg{border-style:dashed;border-color:var(--ok);border-width:2px}
 .pick{flex:1;display:grid;place-items:center;min-height:52px;border:1px solid var(--line);border-radius:12px;background:var(--sheet);cursor:pointer;font-weight:500;position:relative}.pick input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}#dropT img{max-width:100%;max-height:220px;border-radius:8px;display:block;margin:0 auto}
 #rdSt{font-size:14.5px;margin:8px 0 0}#rdSt b{font-weight:700}
@@ -95,6 +97,7 @@ ol.log{margin:8px 0 0;padding-right:22px;font-size:15px;color:var(--mute)}
 <div class="acts" style="margin-top:0"><label class="pick"><input type="file" id="picCam" accept="image/*" capture="environment">📷 صوّر</label><label class="pick"><input type="file" id="picUp" accept="image/*">🖼️ ارفع صورة</label></div>
 <div id="dropT" class="hint" style="margin-top:8px">يقرأ <bdi>AC</bdi> و<bdi>BC</bdi> عند <bdi>500 · 1k · 2k · 4k</bdi> بس.</div>
 <div class="acts" style="margin-top:10px"><button class="primary" id="rd" type="button" disabled>اقرأ الصورة</button></div>
+<label class="hint" style="display:flex;gap:6px;align-items:center;margin-top:8px"><input type="checkbox" id="acc"> قراءة أدق (أبطأ): للصور المزدحمة أو الغير واضحة</label>
 <p id="rdSt" class="hint" aria-live="polite"></p>
 </section>
 
@@ -155,35 +158,55 @@ const val=id=>{const v=($(id)?.value||'').trim();if(!v)return null;if(/^nr$/i.te
 const num=x=>typeof x==='number';
 
 
-const READER='https://audiology-reader.eequut.workers.dev/';/* Cloudflare Worker URL */
+const READER='https://audiology-reader.eequut.workers.dev/';
 let sample=null,picB=null;window.claude?.use?.('sample').then(x=>{sample=x}).catch(()=>{});
-const shrink=async f=>{try{const bm=await createImageBitmap(f);const sc=Math.min(1,1600/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*sc);cv.height=Math.round(bm.height*sc);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(r,'image/jpeg',.88))}catch(_){return f}};
+const shrink=async f=>{try{const bm=await createImageBitmap(f);const sc=Math.min(1,1100/Math.max(bm.width,bm.height));const cv=document.createElement('canvas');cv.width=Math.round(bm.width*sc);cv.height=Math.round(bm.height*sc);cv.getContext('2d').drawImage(bm,0,0,cv.width,cv.height);return await new Promise(r=>cv.toBlob(r,'image/jpeg',.8))}catch(_){return f}};
 const onPic=async e=>{const f=e.target.files[0];if(!f)return;picB=await shrink(f);$('dropT').innerHTML=`<img alt="الـ audiogram" src="${URL.createObjectURL(picB)}"><small class="hint" style="display:block;text-align:center">تبي تغيّرها؟ صوّر أو ارفع وحدة ثانية.</small>`;$('rd').disabled=false;$('rdSt').textContent='';e.target.value=''};$('picCam').addEventListener('change',onPic);$('picUp').addEventListener('change',onPic);
-const RDP=`You are an experienced clinical audiologist transcribing an audiogram photo. ONLY transcribe what you see.
-Read thresholds in dB HL at EXACTLY these frequencies: 500, 1000, 2000, 4000 Hz. Ignore every other frequency (250, 750, 1500, 3000, 6000, 8000).
-Symbols: Right AC = O (red), Left AC = X (blue), unmasked BC = < (right) or > (left), masked AC = triangle (R) / square (L), masked BC = [ (R) / ] (L). An arrow attached to a symbol means no response at the limit -> write "NR".
-For AC use the unmasked symbol if present; if only a masked symbol exists at that frequency, use it.
-For BC: return ONE value per frequency = the BEST (lowest dB HL) BC threshold shown at that frequency from either ear (unmasked < or > preferred; if only masked [ ] exist, use the lowest of them). If no BC is plotted at a frequency, use null.
-If a table of numbers is printed, prefer the table. Use null for anything not present or unreadable. Never guess.
-Return ONLY JSON, no prose:
-{"acR":{"500":n,"1000":n,"2000":n,"4000":n},"acL":{...},"bc":{...},"transducer":"headphones"|"inserts"|null,"confidence":"high"|"medium"|"low","note":"short English note or empty"}`;
+const RDP=`You are a senior clinical audiologist transcribing an audiogram photo for masking decisions. Accuracy matters more than speed. ONLY transcribe what you actually see.
+STEP 1 – Find the legend/key printed on the audiogram (e.g. "AC, MAC, BC, MBC, UBC, NR") and use IT to identify symbols. If no legend, use ASHA symbols:
+  Right ear (red): unmasked AC = O, masked AC = triangle Δ, unmasked BC = <, masked BC = [
+  Left ear (blue): unmasked AC = X, masked AC = square □, unmasked BC = >, masked BC = ]
+  An arrow attached to a symbol = no response -> "NR". Ignore cursors, crosshairs, grey dots and "+" markers (they are software pointers, not thresholds).
+  Some printouts have one graph per ear (right graph red, left graph blue) - read each graph separately.
+STEP 2 – Read ONLY these frequencies: 500, 1000, 2000, 4000 Hz. Look at each frequency column carefully; a masked and an unmasked symbol can both appear in the same column, and symbols can overlap the line. Read the dB HL value from the grid (nearest 5 dB).
+STEP 3 – Report masked and unmasked SEPARATELY. Do not copy a masked value into an unmasked field or vice versa. If a printed table of numbers exists, prefer it.
+Use null for anything not present or unreadable. Never guess.
+Return ONLY JSON:
+{"acR":{"500":n,"1000":n,"2000":n,"4000":n},"acR_masked":{...},"acL":{...},"acL_masked":{...},"bc_unmasked":{...best (lowest) unmasked BC of either ear},"bcR_masked":{...},"bcL_masked":{...},"transducer":"headphones"|"inserts"|null,"confidence":"high"|"medium"|"low","note":"short English note"}`;
+let readTimer=null;
 $('rd').addEventListener('click',async()=>{if(!picB)return;const st=$('rdSt');
  if(!sample&&!READER){st.innerHTML='قراءة الصور مو مفعّلة في هالنسخة. عبّ الأرقام يدوي.';return}
- $('rd').disabled=true;st.textContent='يقرأ الصورة...';
+ $('rd').disabled=true;const t0=Date.now();const tick=()=>{const s=Math.round((Date.now()-t0)/1000);st.innerHTML=`يقرأ الصورة بتركيز... <bdi>${s}s</bdi>${s>15?'<br><small>الصور المزدحمة تاخذ وقت أطول.</small>':''}`};tick();readTimer=setInterval(tick,1000);
  try{const lim=sample?await sample.limits?.():null;if(lim&&!lim.images)throw{code:'noimg'};
-  let r;if(sample)r=await sample(RDP,{images:[picB],modelTier:'complex',cache:false});
+  let r;if(sample)r=await sample(RDP,{images:[picB],modelTier:$('acc')?.checked?'complex':'default',cache:false});
   else{const b64=await new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]);fr.onerror=no;fr.readAsDataURL(picB)});
    const q=await fetch(READER,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image:b64,mime:picB.type||'image/jpeg'})});const j=await q.json();
-   if(!q.ok)throw{code:j.error==='rate_limited'?'rate_limited':'srv'};r={text:j.text}}const m=r.text.match(/\{[\s\S]*\}/);const d=JSON.parse(m?m[0]:r.text);
-  let n=0;document.querySelectorAll('.grid input').forEach(i=>i.classList.remove('fromimg'));
-  const put=(row,obj)=>FQ.forEach(f=>{const v=obj?.[f]??obj?.[String(f)];const el=$(row+f);if(v===null||v===undefined||v==='')return;el.value=/^nr$/i.test(String(v))?'NR':String(v);el.classList.add('fromimg');n++});
-  put('acR',d.acR);put('acL',d.acL);put('bcB',d.bc);
-  if(d.transducer==='inserts')setSeg('tr','70');else if(d.transducer==='headphones')setSeg('tr','40');
-  const CF={high:'عالية',medium:'متوسطة',low:'ضعيفة'};
-  st.innerHTML=n?`<b>عبّيت ${n} خانة من الصورة</b> (الإطار المتقطع). ثقة القراءة: ${CF[d.confidence]||'—'}. قارنها بالأصل، وعدّل أي رقم غلط، وحدد الـ <bdi>tymp</bdi>، بعدين اضغط "وين أسوي <bdi>masking</bdi>؟".`:'<b>ما قدرت أقرأ الصورة.</b> صوّرها من فوق بإضاءة واضحة، أو عبّ يدوي.';
-  if(n)$('inG').scrollIntoView({behavior:'smooth',block:'center'});
- }catch(err){st.textContent=err?.code==='rate_limited'?'وصلت الحد المؤقت، جرّب بعد شوي أو عبّ يدوي.':'ما قدرت أقرأ الصورة، عبّ الأرقام يدوي.'}
+   if(!q.ok)throw{code:j.error==='rate_limited'?'rate_limited':'srv'};r={text:j.text}}
+  const m=r.text.match(/\{[\s\S]*\}/);const d=JSON.parse(m?m[0]:r.text);
+  clearInterval(readTimer);applyRead(d,Math.round((Date.now()-t0)/1000));
+ }catch(err){clearInterval(readTimer);st.textContent=err?.code==='rate_limited'?'وصلت الحد المؤقت، جرّب بعد شوي أو عبّ يدوي.':'ما قدرت أقرأ الصورة، عبّ الأرقام يدوي.'}
  $('rd').disabled=false});
+const gv=(o,f)=>{if(!o)return null;const v=o[f]??o[String(f)];if(v===null||v===undefined||v==='')return null;return /^nr$/i.test(String(v))?'NR':+v};
+function applyRead(d,secs){const st=$('rdSt');let n=0;results={};
+ document.querySelectorAll('.grid input').forEach(i=>{i.classList.remove('fromimg','frommask')});
+ const set=(id,v,cls)=>{if(v==null||(v!=='NR'&&isNaN(v)))return;const el=$(id);el.value=String(v);el.classList.add(cls);n++};
+ const mk={acR:[],acL:[],bcR:[],bcL:[]},used=[];
+ for(const f of FQ){
+  for(const k of['R','L']){const u=gv(d['ac'+k],f),mm=gv(d['ac'+k+'_masked'],f);
+   if(u!=null)set('ac'+k+f,u,'fromimg');else if(mm!=null){set('ac'+k+f,mm,'frommask');used.push(`AC ${k==='R'?'Rt':'Lt'} ${fl(f)}`)}
+   if(mm!=null&&mm!=='NR'){mk['ac'+k].push(f);results[k+'AC'+f]={T:mm,text:String(mm)}}else if(mm==='NR'){mk['ac'+k].push(f);results[k+'AC'+f]={T:null,text:'NR'}}
+   const bm=gv(d['bc'+k+'_masked'],f);if(bm!=null){mk['bc'+k].push(f);results[k+'BC'+f]={T:bm==='NR'?null:bm,text:String(bm)}}}
+  let bu=gv(d.bc_unmasked,f)??gv(d.bc,f);
+  if(bu!=null)set('bcB'+f,bu,'fromimg');
+  else{const ms=['R','L'].map(k=>gv(d['bc'+k+'_masked'],f)).filter(x=>x!=null&&x!=='NR');if(ms.length){set('bcB'+f,Math.min(...ms),'frommask');used.push(`BC ${fl(f)}`)}}}
+ if(d.transducer==='inserts')setSeg('tr','70');else if(d.transducer==='headphones')setSeg('tr','40');
+ const CF={high:'عالية',medium:'متوسطة',low:'ضعيفة'};
+ const lab={acR:'AC Rt',acL:'AC Lt',bcR:'BC Rt',bcL:'BC Lt'};const mL=Object.entries(mk).filter(([,v])=>v.length);
+ let mh='';
+ if(mL.length){mh=`<div class="msg m-in"><b>📌 الصورة فيها masked thresholds:</b><ul>${mL.map(([k,v])=>`<li><bdi dir="ltr">${lab[k]} masked</bdi> عند <bdi dir="ltr">${v.map(fl).join(', ')}</bdi></li>`).join('')}</ul>هذي الترددات الـ <bdi>masking</bdi> انسوى فيها. سجّلتها كـ "خلصت ✓"، وتحت تشوف إذا كانت فعلاً تحتاج <bdi>masking</bdi> وإذا الحد صحيح. الترددات اللي تحتاج <bdi>masking</bdi> وما انسوى فيها تطلع لك بخطواتها.${used.length?`<br><small>ما فيه unmasked عند: <bdi dir="ltr">${used.join(', ')}</bdi>، فاستخدمت الـ masked مكانه (إطار برتقالي). الـ unmasked BC الحقيقي ممكن يكون أحسن.</small>`:''}</div>`}
+ else if(n)mh=`<div class="msg m-ok">الصورة كلها <bdi>unmasked</bdi>: ما فيه <bdi>masking</bdi> مسجّل. تحت تطلع لك وين تحتاج تسويه.</div>`;
+ st.innerHTML=n?`<b>عبّيت ${n} خانة</b> في <bdi>${secs}s</bdi>. ثقة القراءة: ${CF[d.confidence]||'—'}. قارنها بالأصل وعدّل أي رقم غلط، وحدد الـ <bdi>tymp</bdi>.${mh}`:'<b>ما قدرت أقرأ الصورة.</b> صوّرها من فوق بإضاءة واضحة، أو عبّ يدوي.';
+ if(n){render();$('inG').scrollIntoView({behavior:'smooth',block:'center'})}}
 document.addEventListener('input',e=>{if(e.target.classList?.contains('fromimg'))e.target.classList.remove('fromimg')});
 function compute(){const IA=+trv(),items=[],miss=new Set();
  for(const k of['R','L']){const nk=other(k);
@@ -215,6 +238,8 @@ function render(){plan=compute();const{IA,items}=plan;let h='';
     else{txt=`<span class="ln">ابدأ الـ ${B('noise')} من <b>${B(c.start+' dB')}</b></span><span class="ln stp">${B(steps)}</span><span class="ln">إذا ثبت الـ ${B('threshold')} وقف.</span>`;btn='امشِ معي'}
     h+=`<div class="fq ${c.state}"><p><span class="f">${fl(c.f)}</span>${txt}</p><button type="button" data-key="${k}${t}${c.f}">${btn}</button></div>`}}
   h+='</div>'}
+ const keys=new Set(items.map(c=>c.k+c.t+c.f)),xtra=Object.keys(results).filter(x=>!keys.has(x));
+ if(xtra.length)h+=`<div class="msg m-wn">مسجّل <bdi>masked</bdi> عند <bdi dir="ltr">${xtra.map(x=>`${x[0]==='R'?'Rt':'Lt'} ${x.slice(1,3)} ${fl(+x.slice(3))}`).join(', ')}</bdi>، بس حسب الأرقام ما كان يحتاج <bdi>masking</bdi> هناك. ما فيه مشكلة، بس تأكد.</div>`;
  const ms=plan.miss.length?`<div class="msg m-wn">عبّ الـ ${B('BC')} عند ${plan.miss.map(f=>fl(f)).join('، ')} عشان أقدر أقرر الـ ${B('masking')} هناك.</div>`:'';
  $('res').innerHTML=`<div class="card"><h2>٢. وين تسوي <bdi>masking</bdi>؟</h2>${ms}${h}</div>`;$('res').classList.remove('hide')}
 
